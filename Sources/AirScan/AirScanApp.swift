@@ -7,6 +7,10 @@ struct AirScanApp: App {
     @State private var model = AppModel()
 
     init() {
+        // AirScan is a single-window utility: without this AppKit adds
+        // "New Tab", "Show Tab Bar", "Show All Tabs" and "Move Tab to New Window"
+        // to the menus of every WindowGroup. Must run before any window exists.
+        NSWindow.allowsAutomaticWindowTabbing = false
         SnapshotHook.runIfRequested()
     }
 

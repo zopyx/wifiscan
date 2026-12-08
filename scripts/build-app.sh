@@ -54,13 +54,26 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Prefer a real signing identity: TCC (Location) remembers the app across
-# rebuilds only when the signature is stable. Ad-hoc signatures are keyed by
-# cdhash, so every rebuild looks like a new app and re-prompts.
+# Prefer a Developer ID (notarizable, stable), then an Apple Development cert
+# (stable enough for TCC across rebuilds), then ad-hoc.
+# TCC keys an ad-hoc bundle by cdhash, so every rebuild looks like a new app and
+# re-prompts for Location; a certificate keeps the grant.
 IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
-  | awk '/"Apple Development:/{print $2; exit}')}"
-if [[ -n "$IDENTITY" ]]; then
-  echo "▸ signing with: $IDENTITY"
+  | awk '/"Developer ID Application:/{print $2; exit}')}"
+IS_DEVELOPER_ID=1
+if [[ -z "$IDENTITY" ]]; then
+  IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
+    | awk '/"Apple Development:/{print $2; exit}')"
+  IS_DEVELOPER_ID=0
+fi
+
+if [[ -n "$IDENTITY" && "$IS_DEVELOPER_ID" == "1" ]]; then
+  echo "▸ signing with Developer ID: $IDENTITY"
+  # Hardened runtime + secure timestamp: required for notarization.
+  codesign --force --deep --options runtime --timestamp \
+    --sign "$IDENTITY" --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
+elif [[ -n "$IDENTITY" ]]; then
+  echo "▸ signing with: $IDENTITY (not notarizable — needs a Developer ID cert)"
   codesign --force --deep --sign "$IDENTITY" --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
 else
   echo "▸ no signing identity found — ad-hoc signing (Location may re-prompt after rebuilds)"

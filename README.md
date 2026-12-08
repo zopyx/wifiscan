@@ -1,5 +1,7 @@
 # AirScan — a native Wi-Fi scanner for macOS
 
+[![CI](https://github.com/zopyx/wifiscan/actions/workflows/ci.yml/badge.svg)](https://github.com/zopyx/wifiscan/actions/workflows/ci.yml)
+
 ![AirScan, networks view](docs/screenshots/networks.png)
 
 AirScan lists every access point your Mac can hear, and answers the question you
@@ -78,9 +80,28 @@ with a button to the right pane of System Settings. Grant
 **Privacy & Security → Location Services → AirScan** and the names appear on the
 next scan. The app does not track you and does not store a location.
 
-Because the bundle is ad-hoc signed (no Developer ID certificate here), macOS may
-ask again after a rebuild that changes the code signature. That is expected;
-`scripts/build-app.sh` re-signs with a stable identifier.
+`scripts/build-app.sh` picks the best signing identity it can find: a Developer ID
+if one is installed, otherwise an Apple Development certificate, otherwise ad-hoc.
+The chosen identity matters beyond aesthetics — TCC keys an ad-hoc signature by
+its cdhash, so an ad-hoc build looks like a *new* app after every rebuild and the
+grant (and the SSID visibility) goes with it. A certificate keeps the grant.
+
+## Signing and notarization
+
+The build is **signed but not notarized**. A local build carries no quarantine
+attribute, so it runs here; copied to another Mac, Gatekeeper will block it
+(`spctl` reports `rejected`, origin `Apple Development`).
+
+Notarizing needs a **Developer ID Application** certificate — an Apple
+Development certificate is refused by the notary service. Once that certificate
+is in the keychain:
+
+```sh
+xcrun notarytool store-credentials AirScanNotary \
+  --apple-id <apple-id> --team-id <TEAMID> --password <app-specific-password>
+./scripts/build-app.sh release     # detects the Developer ID, adds hardened runtime
+./scripts/notarize.sh              # submit --wait, staple, then spctl must say "accepted"
+```
 
 ## Keyboard shortcuts
 
