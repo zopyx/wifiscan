@@ -1,0 +1,132 @@
+# AirScan — a native Wi-Fi scanner for macOS
+
+![AirScan, networks view](docs/screenshots/networks.png)
+
+AirScan lists every access point your Mac can hear, and answers the question you
+actually have: *which channel should my router be on?*
+
+Written in Swift and SwiftUI on top of **CoreWLAN** — no Electron, no Python
+sidecar, no third-party packages, no telemetry.
+
+## What it does
+
+- **Live scan** of nearby access points: name (SSID), BSSID, vendor, signal
+  (RSSI), quality, noise/SNR, band, channel, frequency, channel width
+  (20/40/80/160 MHz), security (Open/WEP/WPA/WPA2/WPA3/OWE/Enterprise) and PHY
+  mode (802.11a/b/g/n/ac/ax/be), including hidden networks.
+- **Filter by network name** (also matches BSSID and vendor), by **frequency
+  band** (2.4 / 5 / 6 GHz), by **channel** (number, `5GHz`, `6e` or a raw
+  frequency in MHz), by **security type**, and by a **signal floor**.
+  Sorting on every column.
+- **Channel analysis** per band: an occupancy chart where a bar's width is the
+  channel width and its height the signal, per-channel congestion scoring and a
+  recommendation for the quietest channel (restricted to 1/6/11 on 2.4 GHz).
+- **Signal history** per network, kept across launches, drawn as a sparkline in
+  the inspector.
+- **Auto-refresh** every 2/5/10/30 s, CSV export of exactly what is on screen,
+  and a copy-to-clipboard of the whole table.
+- Demo mode with fixture data (`⇧⌘D`) so the UI can be explored on a Mac
+  without Wi-Fi.
+- A proper About panel with build, interface and privacy facts.
+
+## Requirements
+
+- macOS 14 or newer (developed and tested on macOS 27.3, Apple silicon).
+- A Mac with **built-in Wi-Fi**. External USB adapters are not exposed through
+  CoreWLAN.
+- The **6 GHz** band only appears on hardware that supports it (Wi-Fi 6E/7).
+
+## Build and run
+
+```sh
+swift build -c release          # or: swift build
+./scripts/build-app.sh          # → build/AirScan.app (generates the icon)
+open build/AirScan.app
+```
+
+`scripts/make-dmg.sh` wraps the bundle into `build/AirScan-1.0.0.dmg`.
+
+Tests and UI renders:
+
+```sh
+swift test                      # AirScanCore unit tests
+./scripts/snapshot.sh           # renders every screen to shots/*.png
+```
+
+Snapshots are produced with `ImageRenderer`, so the UI can be verified on a
+machine where screen recording is not permitted.
+
+## The Location permission (read this first)
+
+macOS treats the *names* of nearby Wi-Fi networks as location data. A scan works
+without any permission — you get signal, channel, width, security and PHY mode —
+but SSID and BSSID stay hidden until the app holds Location access.
+
+AirScan asks for it on first launch and shows a banner while names are withheld,
+with a button to the right pane of System Settings. Grant
+**Privacy & Security → Location Services → AirScan** and the names appear on the
+next scan. The app does not track you and does not store a location.
+
+Because the bundle is ad-hoc signed (no Developer ID certificate here), macOS may
+ask again after a rebuild that changes the code signature. That is expected;
+`scripts/build-app.sh` re-signs with a stable identifier.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `⌘R` | Rescan |
+| `⌘F` | Focus the name filter |
+| `⌘E` | Export the visible networks as CSV |
+| `⌘I` | Show/hide the inspector |
+| `⇧⌘C` | Copy the visible table as CSV |
+| `⇧⌘D` | Toggle demo mode |
+| `⇧⌘A` | About |
+
+## How it is built
+
+```
+Sources/AirScanCore/     domain library, no SwiftUI
+  WiFiModels.swift       WiFiNetwork, band, security, signal maths
+  CoreWiFiScanner.swift  CoreWLAN scan on a private queue → Sendable models
+  ScanFilter.swift       name/band/channel/security/signal filtering + sorting
+  ChannelAnalysis.swift  occupancy, congestion scoring, recommendation
+  SignalHistory.swift    per-network samples, persisted to Application Support
+  CSVExporter.swift      RFC 4180 export
+  VendorLookup.swift     OUI → vendor
+  Fixtures.swift         demo data
+Sources/AirScan/         SwiftUI app
+  AirScanApp.swift       scenes, menu commands, --snapshot / --self-test
+  AppModel.swift         one @Observable model, CoreLocation gate
+  Theme.swift            palette, metrics, shared components
+  SidebarView / NetworksView / ChannelsView / InspectorView / AboutView
+  Snapshot.swift         offscreen PNG rendering for verification
+```
+
+The scanner runs on its own `DispatchQueue` and returns plain `Sendable` value
+types, so the UI never touches CoreWLAN off the main actor and the model layer
+is testable without hardware.
+
+### Verifying the app without a GUI
+
+```sh
+./.build/debug/AirScan --self-test   # drives the real model, prints scan/export state
+./.build/debug/AirScan --snapshot shots [--live]
+```
+
+## Privacy
+
+- No network calls, no analytics, no crash reporting, no accounts.
+- Scan results stay on the machine (`~/Library/Application Support/AirScan/`).
+- Location access is used only to let macOS release SSID/BSSID strings.
+
+## Not affiliated
+
+AirScan is an independent utility by Andreas Jung / zopyx. It is not affiliated
+with, endorsed by or derived from Apple Inc., WiFi Scan Lite, WiFi Explorer,
+WiFi Scanner, iAnalyzeWiFi or any other product. No code, assets or copy from
+those products were used.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

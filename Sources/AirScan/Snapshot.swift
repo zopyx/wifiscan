@@ -1,0 +1,141 @@
+import SwiftUI
+import AppKit
+import AirScanCore
+
+/// Renders the real views offscreen to PNG. `ImageRenderer` needs no window and
+/// no Screen Recording permission, so this is the visual proof for UI work.
+@MainActor
+enum Snapshot {
+    static var directory: URL? {
+        let args = CommandLine.arguments
+        guard let index = args.firstIndex(of: "--snapshot"),
+              args.index(after: index) < args.endIndex else { return nil }
+        let path = (args[args.index(after: index)] as NSString).expandingTildeInPath
+        let url = URL(fileURLWithPath: path)
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static var wantsLive: Bool { CommandLine.arguments.contains("--live") }
+
+    static func renderAll(into dir: URL, live: Bool) {
+        let windowSize = CGSize(width: 1280, height: 840)
+
+        // 1 — networks, inspector open, first row selected
+        let main = demoModel()
+        render(RootView(model: main), name: "01-networks.png", size: windowSize, to: dir)
+
+        // 2 — filtered by name
+        let filtered = demoModel()
+        filtered.filter.query = "FRITZ"
+        render(RootView(model: filtered), name: "02-filtered-name.png", size: windowSize, to: dir)
+
+        // 3 — advanced filter panel open, band + security + signal floor active
+        let advanced = demoModel()
+        advanced.advancedFiltersExpanded = true
+        advanced.filter.bands = [.band5, .band6]
+        advanced.filter.securityGroups = [.wpa3]
+        advanced.filter.minRSSI = -75
+        render(RootView(model: advanced), name: "03-filters-open.png", size: windowSize, to: dir)
+
+        // 4…6 — channel analysis per band
+        let bands: [(WiFiBand, String)] = [
+            (.band5, "04-channels-5ghz.png"),
+            (.band24, "05-channels-24ghz.png"),
+            (.band6, "06-channels-6ghz.png"),
+        ]
+        for (band, name) in bands {
+            let model = demoModel()
+            model.section = .channels
+            model.channelsBand = band
+            model.inspectorVisible = false
+            render(RootView(model: model), name: name, size: windowSize, to: dir)
+        }
+
+        // 7 — about panel
+        render(AboutView(), name: "07-about.png", size: CGSize(width: 580, height: 660), to: dir)
+
+        // 8 — inspector close-up
+        let inspector = demoModel()
+        render(
+            InspectorView(model: inspector),
+            name: "08-inspector.png",
+            size: CGSize(width: Metrics.inspectorWidth, height: 800),
+            to: dir,
+            background: Palette.ink
+        )
+
+        // 9 — empty filter result
+        let empty = demoModel()
+        empty.filter.query = "no-such-network"
+        render(RootView(model: empty), name: "09-empty-filter.png", size: windowSize, to: dir)
+
+        // 10 — scanning state
+        let scanning = AppModel()
+        scanning.state = .scanning
+        render(RootView(model: scanning), name: "10-scanning.png", size: windowSize, to: dir)
+
+        // 11 — real hardware, names withheld without Location access
+        if live, let result = liveResult() {
+            let liveModel = AppModel()
+            liveModel.ingest(result)
+            liveModel.selectedID = liveModel.visibleNetworks.first?.id
+            render(RootView(model: liveModel), name: "11-live.png", size: windowSize, to: dir)
+            print("live: \(result.networks.count) networks, names redacted: \(result.namesRedacted)")
+        }
+
+        print("snapshots written to \(dir.path)")
+    }
+
+    // MARK: Helpers
+
+    static func demoModel() -> AppModel {
+        let model = AppModel()
+        model.prepareDemoSynchronously()
+        model.selectedID = model.networks.first?.id
+        return model
+    }
+
+    /// Blocking scan for the renderer. The scanner runs on its own queue, so
+    /// waiting on the main thread does not deadlock it.
+    static func liveResult() -> ScanResult? {
+        final class Box: @unchecked Sendable { var value: ScanResult? }
+        let box = Box()
+        let semaphore = DispatchSemaphore(value: 0)
+        Task.detached {
+            box.value = try? await CoreWiFiScanner().scan()
+            semaphore.signal()
+        }
+        _ = semaphore.wait(timeout: .now() + 40)
+        return box.value
+    }
+
+    static func render<V: View>(
+        _ view: V,
+        name: String,
+        size: CGSize,
+        to dir: URL,
+        background: Color = Palette.inkDeep
+    ) {
+        let content = view
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, .dark)
+            .environment(\.snapshotMode, true)
+            .environment(\.snapshotRowLimit, 10)
+            .background(background)
+
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 2
+        guard let cgImage = renderer.cgImage else {
+            print("✗ \(name): ImageRenderer returned nil")
+            return
+        }
+        let rep = NSBitmapImageRep(cgImage: cgImage)
+        guard let data = rep.representation(using: .png, properties: [:]) else {
+            print("✗ \(name): PNG encoding failed")
+            return
+        }
+        try? data.write(to: dir.appendingPathComponent(name))
+        print("✓ \(name) \(cgImage.width)×\(cgImage.height)")
+    }
+}

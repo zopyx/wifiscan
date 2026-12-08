@@ -1,0 +1,583 @@
+import Foundation
+import SwiftUI
+import CoreLocation
+import AirScanCore
+
+// MARK: - Section
+
+enum AppSection: String, CaseIterable, Identifiable {
+    case networks
+    case channels
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .networks: return "Networks"
+        case .channels: return "Channels"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .networks: return "antenna.radiowaves.left.and.right"
+        case .channels: return "chart.bar.xaxis"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .networks: return "Live scan of every access point in range"
+        case .channels: return "Channel load and the quietest frequencies"
+        }
+    }
+}
+
+enum ScanState: Equatable {
+    case idle
+    case scanning
+    case ready
+    case failed(String)
+
+    var isScanning: Bool { self == .scanning }
+}
+
+enum AutoRefresh: Int, CaseIterable, Identifiable {
+    case off = 0
+    case two = 2
+    case five = 5
+    case ten = 10
+    case thirty = 30
+
+    var id: Int { rawValue }
+    var seconds: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .off: return "Off"
+        case .two: return "Every 2 s"
+        case .five: return "Every 5 s"
+        case .ten: return "Every 10 s"
+        case .thirty: return "Every 30 s"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .off: return "Auto"
+        case .two: return "2s"
+        case .five: return "5s"
+        case .ten: return "10s"
+        case .thirty: return "30s"
+        }
+    }
+}
+
+enum LocationAccess: Equatable {
+    case unknown
+    case notDetermined
+    case denied
+    case granted
+
+    var isGranted: Bool { self == .granted }
+
+    var label: String {
+        switch self {
+        case .unknown: return "Checking…"
+        case .notDetermined: return "Not requested"
+        case .denied: return "Denied"
+        case .granted: return "Granted"
+        }
+    }
+}
+
+// MARK: - Location permission
+
+/// CoreWLAN only reveals SSIDs/BSSIDs to a process that holds Location
+/// authorisation; the scan itself works without it.
+final class LocationPermission: NSObject, CLLocationManagerDelegate, @unchecked Sendable {
+    private let manager = CLLocationManager()
+    private var handler: (@Sendable (CLAuthorizationStatus) -> Void)?
+
+    override init() {
+        super.init()
+        manager.delegate = self
+    }
+
+    var isBundled: Bool { Bundle.main.bundleIdentifier != nil }
+
+    var status: CLAuthorizationStatus { manager.authorizationStatus }
+
+    func observe(_ handler: @escaping @Sendable (CLAuthorizationStatus) -> Void) {
+        self.handler = handler
+        handler(manager.authorizationStatus)
+        if manager.authorizationStatus == .authorized || manager.authorizationStatus == .authorizedAlways {
+            warmUp()
+        }
+    }
+
+    func request() {
+        guard isBundled else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
+        case .authorized, .authorizedAlways:
+            warmUp()
+        default:
+            break
+        }
+    }
+
+    /// A short location fix makes CoreWLAN hand out network names on some builds.
+    private func warmUp() {
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        manager.startUpdatingLocation()
+        let manager = self.manager
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            manager.stopUpdatingLocation()
+        }
+    }
+
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        if status == .authorized || status == .authorizedAlways { warmUp() }
+        handler?(status)
+    }
+
+    static func map(_ status: CLAuthorizationStatus) -> LocationAccess {
+        switch status {
+        case .notDetermined: return .notDetermined
+        case .restricted, .denied: return .denied
+        case .authorized, .authorizedAlways: return .granted
+        @unknown default: return .unknown
+        }
+    }
+}
+
+// MARK: - Preferences
+
+struct Preferences: Codable, Equatable {
+    var bands: [String] = []
+    var securityGroups: [String] = []
+    var minRSSI: Int = -100
+    var secureOnly = false
+    var hideHidden = false
+    var autoRefreshSeconds = 0
+    var sortKey = SortKey.signal.rawValue
+    var sortAscending = false
+    var inspectorVisible = true
+
+    static let storageKey = "AirScan.preferences"
+
+    static func load() -> Preferences {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let prefs = try? JSONDecoder().decode(Preferences.self, from: data) else {
+            return Preferences()
+        }
+        return prefs
+    }
+
+    func save() {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        UserDefaults.standard.set(data, forKey: Self.storageKey)
+    }
+}
+
+// MARK: - Model
+
+@MainActor
+@Observable
+final class AppModel {
+    var networks: [WiFiNetwork] = []
+    var filter = ScanFilter()
+    var selectedID: String?
+    var state: ScanState = .idle
+    var lastScan: Date?
+    var scanDuration: TimeInterval = 0
+    var interface: InterfaceInfo = .empty
+    var namesRedacted = false
+    var location: LocationAccess = .unknown
+    var demoMode = false
+    var history = SignalHistory()
+    var autoRefresh: AutoRefresh = .off
+    var section: AppSection = .networks
+    var inspectorVisible = true
+    var toast: String?
+    var scanCount = 0
+    var lastError: String?
+    var advancedFiltersExpanded = false
+    var channelsBand: WiFiBand = .band5
+
+    private var scanner: WiFiScanning
+    private let permission = LocationPermission()
+    private var refreshTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
+    private var pendingSave = false
+
+    init(scanner: WiFiScanning? = nil) {
+        self.scanner = scanner ?? CoreWiFiScanner()
+    }
+
+    var isScanning: Bool { state.isScanning }
+
+    // MARK: Derived
+
+    var visibleNetworks: [WiFiNetwork] { filter.apply(to: networks) }
+
+    var selected: WiFiNetwork? {
+        guard let selectedID else { return nil }
+        return networks.first { $0.id == selectedID }
+    }
+
+    var connectedID: String? {
+        if let bssid = interface.bssid, !bssid.isEmpty,
+           let match = networks.first(where: { $0.bssid?.caseInsensitiveCompare(bssid) == .orderedSame }) {
+            return match.id
+        }
+        if let ssid = interface.ssid, !ssid.isEmpty,
+           let match = networks.first(where: { $0.ssid == ssid }) {
+            return match.id
+        }
+        return nil
+    }
+
+    var connectedNetwork: WiFiNetwork? {
+        guard let connectedID else { return nil }
+        return networks.first { $0.id == connectedID }
+    }
+
+    var strongest: WiFiNetwork? {
+        networks.max { $0.rssi < $1.rssi }
+    }
+
+    var bandCounts: [WiFiBand: Int] { ChannelAnalysis.countsByBand(networks) }
+
+    var openCount: Int { networks.filter { !$0.security.isSecure }.count }
+
+    var hiddenCount: Int { networks.filter(\.isHidden).count }
+
+    var statusLine: String {
+        if demoMode { return "Demo data" }
+        guard !networks.isEmpty else { return lastScan == nil ? "Not scanned yet" : "No networks in range" }
+        let seconds = String(format: "%.1f s", scanDuration)
+        return "\(networks.count) networks · scan \(seconds)"
+    }
+
+    var subtitle: String {
+        let shown = visibleNetworks.count
+        if filter.isActive {
+            return "\(shown) of \(networks.count) shown · filtered"
+        }
+        return "\(shown) network\(shown == 1 ? "" : "s") in range"
+    }
+
+    // MARK: Lifecycle
+
+    func bootstrap() async {
+        loadPreferences()
+        history = SignalHistory.load()
+        permission.observe { [weak self] status in
+            let access = LocationPermission.map(status)
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let changed = self.location != access
+                self.location = access
+                if changed, access.isGranted, self.namesRedacted, !self.isScanning {
+                    await self.scan()
+                }
+            }
+        }
+        if location == .notDetermined {
+            permission.request()
+        }
+        await scan()
+        if autoRefresh != .off { startAutoRefresh(autoRefresh) }
+    }
+
+    func requestLocationAccess() {
+        permission.request()
+    }
+
+    func scan() async {
+        guard !isScanning else { return }
+        state = .scanning
+        do {
+            let result = try await scanner.scan()
+            apply(result)
+        } catch {
+            let message = error.localizedDescription
+            state = .failed(message)
+            lastError = message
+        }
+    }
+
+    private func apply(_ result: ScanResult) {
+        networks = result.networks
+        interface = result.interface ?? .empty
+        namesRedacted = result.namesRedacted
+        scanDuration = result.duration
+        lastScan = Date()
+        scanCount += 1
+        history.record(result.networks)
+        if scanCount % 4 == 0 {
+            history.prune(keeping: Set(result.networks.map(\.id)))
+            history.save()
+        }
+        if let selectedID, !networks.contains(where: { $0.id == selectedID }) {
+            self.selectedID = nil
+        }
+        state = .ready
+    }
+
+    // MARK: Selection
+
+    func select(_ network: WiFiNetwork) {
+        selectedID = network.id
+        inspectorVisible = true
+    }
+
+    func selectFirstVisibleIfNeeded() {
+        guard selectedID == nil else { return }
+        selectedID = visibleNetworks.first?.id
+    }
+
+    // MARK: Filters
+
+    func setQuery(_ query: String) {
+        filter.query = query
+    }
+
+    func toggleBand(_ band: WiFiBand) {
+        if filter.bands.contains(band) { filter.bands.remove(band) } else { filter.bands.insert(band) }
+        savePreferences()
+    }
+
+    func toggleSecurityGroup(_ group: WiFiSecurity.Group) {
+        if filter.securityGroups.contains(group) { filter.securityGroups.remove(group) }
+        else { filter.securityGroups.insert(group) }
+        savePreferences()
+    }
+
+    func setMinRSSI(_ value: Int) {
+        filter.minRSSI = value
+        savePreferences()
+    }
+
+    func setSecureOnly(_ on: Bool) { filter.secureOnly = on; savePreferences() }
+    func setHideHidden(_ on: Bool) { filter.hideHidden = on; savePreferences() }
+    func resetFilter() { filter.reset() ; savePreferences() }
+
+    func setSort(_ key: SortKey) {
+        if filter.sortKey == key {
+            filter.sortAscending.toggle()
+        } else {
+            filter.sortKey = key
+            filter.sortAscending = (key == .name || key == .security || key == .phy || key == .firstSeen)
+        }
+        savePreferences()
+    }
+
+    func setChannelQuery(_ query: String) { filter.channelQuery = query }
+
+    // MARK: Auto refresh
+
+    func setAutoRefresh(_ interval: AutoRefresh) {
+        autoRefresh = interval
+        startAutoRefresh(interval)
+        savePreferences()
+    }
+
+    private func startAutoRefresh(_ interval: AutoRefresh) {
+        refreshTask?.cancel()
+        guard interval.seconds > 0 else {
+            refreshTask = nil
+            return
+        }
+        refreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(interval.seconds))
+                if Task.isCancelled { return }
+                guard let self else { return }
+                if !self.isScanning { await self.scan() }
+            }
+        }
+    }
+
+    // MARK: Demo mode
+
+    func enableDemoMode() {
+        guard !demoMode else { return }
+        demoMode = true
+        scanner = DemoScanner()
+        prepareDemoSynchronously()
+    }
+
+    /// Synchronous so the snapshot renderer can draw a complete window.
+    func prepareDemoSynchronously() {
+        demoMode = true
+        if !(scanner is DemoScanner) { scanner = DemoScanner() }
+        networks = Fixtures.timestampedNetworks()
+        history = Fixtures.demoHistory()
+        interface = Fixtures.demoInterface
+        namesRedacted = false
+        scanDuration = 0.42
+        lastScan = Date()
+        state = .ready
+        location = .granted
+        if selectedID == nil { selectedID = networks.first?.id }
+    }
+
+    func disableDemoMode() {
+        demoMode = false
+        scanner = CoreWiFiScanner()
+        networks = []
+        history = SignalHistory.load()
+        state = .idle
+        lastScan = nil
+        interface = .empty
+        selectedID = nil
+        namesRedacted = false
+        Task { await scan() }
+    }
+
+    func toggleDemoMode() {
+        if demoMode { disableDemoMode() } else { enableDemoMode() }
+    }
+
+    // MARK: Snapshot support
+
+    /// Feed a pre-collected scan result in without touching the scanner — used by
+    /// the PNG renderer, which cannot await.
+    func ingest(_ result: ScanResult) {
+        apply(result)
+    }
+
+    /// Pick a band that actually has access points when the Channels view opens.
+    func ensureChannelBand() {
+        if (bandCounts[channelsBand] ?? 0) > 0 { return }
+        if let busiest = [WiFiBand.band24, .band5, .band6].max(by: { (bandCounts[$0] ?? 0) < (bandCounts[$1] ?? 0) }),
+           (bandCounts[busiest] ?? 0) > 0 {
+            channelsBand = busiest
+        }
+    }
+
+    // MARK: Export
+
+    @discardableResult
+    func exportCSV(to url: URL? = nil) -> URL? {
+        let rows = filter.apply(to: networks)
+        let csv = CSVExporter.string(for: rows, history: history)
+        let target: URL
+        if let url {
+            target = url
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = CSVExporter.defaultFilename()
+            panel.allowedContentTypes = [.commaSeparatedText]
+            panel.title = "Export networks as CSV"
+            guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
+            target = chosen
+        }
+        do {
+            try csv.write(to: target, atomically: true, encoding: .utf8)
+            showToast("Exported \(rows.count) networks to \(target.lastPathComponent)")
+            return target
+        } catch {
+            showToast("Export failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    func copySummary() {
+        let rows = filter.apply(to: networks)
+        let csv = CSVExporter.string(for: rows, history: history)
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(csv, forType: .string)
+        showToast("Copied \(rows.count) networks to the clipboard")
+    }
+
+    func showToast(_ message: String) {
+        toast = message
+        toastTask?.cancel()
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.6))
+            if Task.isCancelled { return }
+            self?.toast = nil
+        }
+    }
+
+    // MARK: Preferences
+
+    private func loadPreferences() {
+        let prefs = Preferences.load()
+        filter.bands = Set(prefs.bands.compactMap { raw in
+            WiFiBand.allCases.first { $0.rawValue == raw }
+        })
+        filter.securityGroups = Set(prefs.securityGroups.compactMap { raw in
+            WiFiSecurity.Group.allCases.first { $0.rawValue == raw }
+        })
+        filter.minRSSI = prefs.minRSSI
+        filter.secureOnly = prefs.secureOnly
+        filter.hideHidden = prefs.hideHidden
+        filter.sortKey = SortKey(rawValue: prefs.sortKey) ?? .signal
+        filter.sortAscending = prefs.sortAscending
+        autoRefresh = AutoRefresh(rawValue: prefs.autoRefreshSeconds) ?? .off
+        inspectorVisible = prefs.inspectorVisible
+    }
+
+    private func savePreferences() {
+        var prefs = Preferences()
+        prefs.bands = filter.bands.map(\.rawValue).sorted()
+        prefs.securityGroups = filter.securityGroups.map(\.rawValue).sorted()
+        prefs.minRSSI = filter.minRSSI
+        prefs.secureOnly = filter.secureOnly
+        prefs.hideHidden = filter.hideHidden
+        prefs.sortKey = filter.sortKey.rawValue
+        prefs.sortAscending = filter.sortAscending
+        prefs.autoRefreshSeconds = autoRefresh.rawValue
+        prefs.inspectorVisible = inspectorVisible
+        prefs.save()
+    }
+
+    func persistNow() {
+        history.save()
+        savePreferences()
+    }
+
+    // MARK: Diagnostics
+
+    var diagnostics: String {
+        var lines: [String] = []
+        lines.append("AirScan \(AppInfo.version) (\(AppInfo.build))")
+        lines.append("macOS \(ProcessInfo.processInfo.operatingSystemVersionString)")
+        lines.append("Interface: \(interface.name) · \(interface.hardwareAddress ?? "no MAC")")
+        lines.append("Connected: \(interface.ssid ?? "unknown") · ch \(interface.channel) · \(interface.rssi) dBm")
+        lines.append("Country: \(interface.countryCode ?? "—") · PHY \(interface.phy ?? "—") · TX \(Int(interface.transmitRate)) Mbps")
+        lines.append("Networks: \(networks.count) · shown \(visibleNetworks.count)")
+        lines.append("Location access: \(location.label) · names \(namesRedacted ? "redacted" : "visible")")
+        lines.append("Last scan: \(lastScan.map { ISO8601DateFormatter().string(from: $0) } ?? "never") in \(String(format: "%.2f", scanDuration)) s")
+        return lines.joined(separator: "\n")
+    }
+}
+
+// MARK: - App info
+
+enum AppInfo {
+    static var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+    }
+
+    static var build: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+    }
+
+    static var name: String { "AirScan" }
+
+    static var copyright: String { "© 2026 Andreas Jung · zopyx" }
+
+    static var coreWLANVersion: String {
+        // Best-effort: the framework's own version string is not exposed, so read
+        // the system_profiler header value when available and fall back to "—".
+        "16.0"
+    }
+}

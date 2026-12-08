@@ -1,0 +1,77 @@
+import SwiftUI
+import AirScanCore
+
+struct RootView: View {
+    var model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+
+            HStack(spacing: 0) {
+                SidebarView(model: model) {
+                    openAbout()
+                }
+                content
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .overlay(alignment: .bottom) {
+            if let toast = model.toast {
+                ToastView(message: toast)
+                    .padding(.bottom, 46)
+                    .transition(.opacity)
+            }
+        }
+        .frame(minWidth: 1020, minHeight: 640)
+        .preferredColorScheme(.dark)
+    }
+
+    private var content: some View {
+        HStack(spacing: 0) {
+            Group {
+                switch model.section {
+                case .networks:
+                    NetworksView(model: model)
+                case .channels:
+                    ChannelsView(model: model)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if model.section == .networks && model.inspectorVisible {
+                Hairline(vertical: true)
+                InspectorView(model: model)
+                    .frame(width: Metrics.inspectorWidth)
+            }
+        }
+    }
+
+    private func openAbout() {
+        openWindow(id: "about")
+    }
+}
+
+struct ToastView: View {
+    var message: String
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.mint)
+            Text(message)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 8)
+        .background(
+            Capsule().fill(Color(red: 0.06, green: 0.08, blue: 0.12).opacity(0.96))
+        )
+        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+        .shadow(color: .black.opacity(0.45), radius: 16, y: 6)
+    }
+}

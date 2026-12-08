@@ -1,0 +1,141 @@
+import SwiftUI
+import AppKit
+import AirScanCore
+
+@main
+struct AirScanApp: App {
+    @State private var model = AppModel()
+
+    init() {
+        SnapshotHook.runIfRequested()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView(model: model)
+                .task { await model.bootstrap() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    model.persistNow()
+                }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1280, height: 840)
+        .commands { AppCommands(model: model) }
+
+        Window("About AirScan", id: "about") {
+            AboutView()
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
+    }
+}
+
+/// Handles the two non-GUI entry points before the window ever appears.
+private enum SnapshotHook {
+    static func runIfRequested() {
+        MainActor.assumeIsolated {
+            if let dir = Snapshot.directory {
+                Snapshot.renderAll(into: dir, live: Snapshot.wantsLive)
+                exit(0)
+            }
+            if CommandLine.arguments.contains("--self-test") {
+                SelfTest.run()
+            }
+        }
+    }
+}
+
+// MARK: - Commands
+
+struct AppCommands: Commands {
+    var model: AppModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .appInfo) {
+            Button("About \(AppInfo.name)") { openWindow(id: "about") }
+                .keyboardShortcut("a", modifiers: [.command, .shift])
+        }
+
+        CommandGroup(after: .newItem) {
+            Button("Rescan") { Task { await model.scan() } }
+                .keyboardShortcut("r", modifiers: .command)
+            Button("Export CSV…") { model.exportCSV() }
+                .keyboardShortcut("e", modifiers: .command)
+            Button(model.inspectorVisible ? "Hide Inspector" : "Show Inspector") {
+                model.inspectorVisible.toggle()
+            }
+            .keyboardShortcut("i", modifiers: .command)
+            Button("Copy Network Table") { model.copySummary() }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+            Divider()
+            Button("Search Networks") {
+                NotificationCenter.default.post(name: .focusSearchField, object: nil)
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            Menu("Sort By") {
+                ForEach(SortKey.allCases) { key in
+                    Button {
+                        model.setSort(key)
+                    } label: {
+                        Text(model.filter.sortKey == key
+                             ? "✓ \(key.rawValue)"
+                             : key.rawValue)
+                    }
+                }
+            }
+            Divider()
+            Button(model.demoMode ? "Leave Demo Mode" : "Enter Demo Mode") {
+                model.toggleDemoMode()
+            }
+            .keyboardShortcut("d", modifiers: [.command, .shift])
+        }
+
+        CommandGroup(after: .sidebar) {
+            ForEach(AppSection.allCases) { section in
+                Button(section.title) {
+                    model.section = section
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Self test
+
+/// Drives the exact model path the UI buttons use, without a window.
+enum SelfTest {
+    static func run() {
+        let done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            let model = AppModel()
+            print("selftest: start")
+            await model.scan()
+            print("selftest: state=\(model.state) networks=\(model.networks.count) duration=\(String(format: "%.2f", model.scanDuration))s")
+            print("selftest: interface=\(model.interface.name) ch=\(model.interface.channel) rssi=\(model.interface.rssi) ssid=\(model.interface.ssid ?? "<hidden>")")
+            print("selftest: namesRedacted=\(model.namesRedacted) location=\(model.location.label)")
+            print("selftest: visible=\(model.visibleNetworks.count) hidden=\(model.hiddenCount) open=\(model.openCount)")
+            print("selftest: connected=\(model.connectedNetwork?.displayName ?? "—")")
+            print("selftest: channels 5GHz recommendation=\(ChannelAnalysis.recommendedChannel(for: model.networks, band: .band5).map(String.init) ?? "—")")
+            model.filter.query = model.networks.first?.ssid ?? ""
+            print("selftest: query '\(model.filter.query)' -> \(model.visibleNetworks.count) rows")
+            model.resetFilter()
+            let csvURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("airscan-selftest.csv")
+            if let url = model.exportCSV(to: csvURL),
+               let text = try? String(contentsOf: url, encoding: .utf8) {
+                let lines = text.split(separator: "\r\n")
+                print("selftest: csv \(lines.count) lines, header=\(lines.first ?? "")")
+            }
+            model.prepareDemoSynchronously()
+            print("selftest: demo networks=\(model.networks.count) history=\(model.history.records.count)")
+            print("selftest: diagnostics\n\(model.diagnostics)")
+            print("selftest: done")
+            done.signal()
+            exit(0)
+        }
+        // Keep the main run loop serviced while the async work finishes.
+        while done.wait(timeout: .now() + 0.05) == .timedOut {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
+    }
+}
