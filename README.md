@@ -5,6 +5,14 @@
 AirScan lists every access point your Mac can hear, and answers the question you
 actually have: *which channel should my router be on?*
 
+| Filters | Channel analysis |
+| --- | --- |
+| ![Filter panel with a frequency window](docs/screenshots/filters.png) | ![Channel occupancy per band](docs/screenshots/channels.png) |
+
+| Inspector | About |
+| --- | --- |
+| ![Inspector with signal history](docs/screenshots/inspector.png) | ![About panel](docs/screenshots/about.png) |
+
 Written in Swift and SwiftUI on top of **CoreWLAN** — no Electron, no Python
 sidecar, no third-party packages, no telemetry.
 
@@ -15,9 +23,12 @@ sidecar, no third-party packages, no telemetry.
   (20/40/80/160 MHz), security (Open/WEP/WPA/WPA2/WPA3/OWE/Enterprise) and PHY
   mode (802.11a/b/g/n/ac/ax/be), including hidden networks.
 - **Filter by network name** (also matches BSSID and vendor), by **frequency
-  band** (2.4 / 5 / 6 GHz), by **channel** (number, `5GHz`, `6e` or a raw
-  frequency in MHz), by **security type**, and by a **signal floor**.
-  Sorting on every column.
+  band** (2.4 / 5 / 6 GHz), by an explicit **frequency window** in MHz
+  (e.g. `5170` … `5330`, or one tap for a band preset), by **channel** (number,
+  `5GHz`, `6e` or a raw frequency in MHz), by **security type**, and by a
+  **signal floor**. Sorting on every column.
+- **Hidden access points are hidden by default.** A `Hidden N` chip in the filter
+  bar brings them back whenever you want the full picture.
 - **Channel analysis** per band: an occupancy chart where a bar's width is the
   channel width and its height the signal, per-channel congestion scoring and a
   recommendation for the quietest channel (restricted to 1/6/11 on 2.4 GHz).

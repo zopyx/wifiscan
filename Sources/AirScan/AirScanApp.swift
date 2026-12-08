@@ -120,11 +120,15 @@ enum SelfTest {
             model.filter.query = model.networks.first?.ssid ?? ""
             print("selftest: query '\(model.filter.query)' -> \(model.visibleNetworks.count) rows")
             model.resetFilter()
-            let csvURL = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("airscan-selftest.csv")
+            let outDir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("AirScan", isDirectory: true)
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+            let csvURL = outDir.appendingPathComponent("selftest.csv")
             if let url = model.exportCSV(to: csvURL),
                let text = try? String(contentsOf: url, encoding: .utf8) {
                 let lines = text.split(separator: "\r\n")
                 print("selftest: csv \(lines.count) lines, header=\(lines.first ?? "")")
+                print("selftest: csv file \(url.path)")
             }
             model.prepareDemoSynchronously()
             print("selftest: demo networks=\(model.networks.count) history=\(model.history.records.count)")

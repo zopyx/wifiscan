@@ -429,11 +429,12 @@ struct FilterChip: View {
             if let systemImage {
                 Image(systemName: systemImage).font(.system(size: 9.5, weight: .bold))
             }
-            Text(title).font(.system(size: 11, weight: .semibold))
+            Text(title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
         }
         .foregroundStyle(isOn ? Color(red: 0.03, green: 0.06, blue: 0.10) : Palette.textSecondary)
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
+        .fixedSize(horizontal: true, vertical: false)
         .background(
             Capsule().fill(isOn ? AnyShapeStyle(tint) : AnyShapeStyle(Color.white.opacity(0.055)))
         )

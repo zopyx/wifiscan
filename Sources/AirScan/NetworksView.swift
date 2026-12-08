@@ -14,6 +14,18 @@ struct NetworksView: View {
         max(0, model.visibleNetworks.count - rows.count)
     }
 
+    /// Several access points can broadcast no SSID at all; they are distinct APs,
+    /// so number them instead of rendering four identical "Hidden network" rows.
+    private var unnamedOrdinals: [String: Int] {
+        var result: [String: Int] = [:]
+        var index = 0
+        for network in rows where network.isHidden {
+            index += 1
+            result[network.id] = index
+        }
+        return result
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ContentHeader(
@@ -23,7 +35,7 @@ struct NetworksView: View {
                 model: model
             )
 
-            if model.namesRedacted && !model.demoMode {
+            if model.namesRedacted && !model.demoMode && model.location != .granted {
                 PermissionBanner(model: model)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)
@@ -78,7 +90,8 @@ struct NetworksView: View {
                             network: network,
                             isSelected: network.id == model.selectedID,
                             isConnected: network.id == model.connectedID,
-                            history: model.history.record(for: network.id)
+                            history: model.history.record(for: network.id),
+                            unnamedOrdinal: unnamedOrdinals[network.id]
                         )
                         .onTapGesture { model.select(network) }
                         .contextMenu {
@@ -132,7 +145,7 @@ struct NetworksView: View {
                 .foregroundStyle(Palette.textTertiary)
             Text("·")
                 .foregroundStyle(Palette.textTertiary.opacity(0.5))
-            Text(model.location == .granted ? "Names: visible" : "Names: hidden")
+            Text(model.location == .granted ? "Names: visible" : (model.location == .unknown ? "Names: —" : "Names: hidden"))
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(model.location == .granted ? Palette.textTertiary : Palette.amber.opacity(0.8))
             Spacer(minLength: 0)
@@ -391,6 +404,18 @@ struct FilterBar: View {
 
                 Divider().frame(height: 16).overlay(Palette.hairline)
 
+                if model.hiddenCount > 0 || model.filter.showHidden {
+                    FilterChip(
+                        title: "Hidden \(model.hiddenCount)",
+                        isOn: model.filter.showHidden,
+                        tint: Palette.amber,
+                        systemImage: "eye.slash"
+                    ) {
+                        model.setShowHidden(!model.filter.showHidden)
+                    }
+                    .help("Access points that broadcast no SSID are hidden by default")
+                }
+
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) { model.advancedFiltersExpanded.toggle() }
                 } label: {
@@ -437,62 +462,74 @@ struct FilterBar: View {
     }
 
     private var advancedPanel: some View {
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Signal floor")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(Palette.textTertiary)
-                    .textCase(.uppercase)
-                    .kerning(0.6)
-                SignalFloorSlider(value: Binding(
-                    get: { model.filter.minRSSI },
-                    set: { model.setMinRSSI($0) }
-                ))
-                .frame(width: 190, height: 20)
-            }
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        sectionLabel("Signal floor")
+                        Text("\(model.filter.minRSSI) dBm")
+                            .font(.mono(9.5, .semibold))
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                    .fixedSize()
+                    SignalFloorSlider(value: Binding(
+                        get: { model.filter.minRSSI },
+                        set: { model.setMinRSSI($0) }
+                    ))
+                    .frame(width: 180, height: 20)
+                }
 
-            Divider().frame(height: 34).overlay(Palette.hairline)
+                Divider().frame(height: 34).overlay(Palette.hairline)
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Security")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(Palette.textTertiary)
-                    .textCase(.uppercase)
-                    .kerning(0.6)
-                HStack(spacing: 5) {
-                    ForEach([WiFiSecurity.Group.wpa3, .wpa2, .wpa, .enterprise, .open], id: \.self) { group in
-                        FilterChip(
-                            title: group.title,
-                            isOn: model.filter.securityGroups.contains(group),
-                            tint: Palette.violet
-                        ) {
-                            model.toggleSecurityGroup(group)
+                VStack(alignment: .leading, spacing: 5) {
+                    sectionLabel("Security")
+                    HStack(spacing: 5) {
+                        ForEach([WiFiSecurity.Group.wpa3, .wpa2, .wpa, .enterprise, .open], id: \.self) { group in
+                            FilterChip(
+                                title: group.title,
+                                isOn: model.filter.securityGroups.contains(group),
+                                tint: Palette.violet
+                            ) {
+                                model.toggleSecurityGroup(group)
+                            }
                         }
                     }
                 }
+
+                Spacer(minLength: 0)
+
+                ToggleChip(title: "Secure only", isOn: model.filter.secureOnly) {
+                    model.setSecureOnly(!model.filter.secureOnly)
+                }
+                ToggleChip(title: "Show hidden", isOn: model.filter.showHidden) {
+                    model.setShowHidden(!model.filter.showHidden)
+                }
             }
 
-            Divider().frame(height: 34).overlay(Palette.hairline)
+            Rectangle()
+                .fill(Palette.hairlineSoft)
+                .frame(height: 1)
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Channel")
-                    .font(.system(size: 9.5, weight: .semibold))
+            HStack(spacing: 14) {
+                FrequencyRangeControl(model: model)
+
+                Divider().frame(height: 34).overlay(Palette.hairline)
+
+                VStack(alignment: .leading, spacing: 5) {
+                    sectionLabel("Channel")
+                    ChannelField(text: Binding(
+                        get: { model.filter.channelQuery },
+                        set: { model.setChannelQuery($0) }
+                    ))
+                }
+
+                Spacer(minLength: 0)
+
+                Text("Matches any overlapping channel block.")
+                    .font(.system(size: 9.5, weight: .medium))
                     .foregroundStyle(Palette.textTertiary)
-                    .textCase(.uppercase)
-                    .kerning(0.6)
-                ChannelField(text: Binding(
-                    get: { model.filter.channelQuery },
-                    set: { model.setChannelQuery($0) }
-                ))
-            }
-
-            Spacer(minLength: 0)
-
-            ToggleChip(title: "Secure only", isOn: model.filter.secureOnly) {
-                model.setSecureOnly(!model.filter.secureOnly)
-            }
-            ToggleChip(title: "Hide hidden", isOn: model.filter.hideHidden) {
-                model.setHideHidden(!model.filter.hideHidden)
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 170, alignment: .trailing)
             }
         }
         .padding(12)
@@ -505,6 +542,109 @@ struct FilterBar: View {
                 .strokeBorder(Palette.hairlineSoft, lineWidth: 1)
         )
         .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+}
+
+extension FilterBar {
+    func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 9.5, weight: .semibold))
+            .foregroundStyle(Palette.textTertiary)
+            .textCase(.uppercase)
+            .kerning(0.6)
+    }
+}
+
+// MARK: - Frequency range
+
+struct FrequencyRangeControl: View {
+    var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 5) {
+                Text("Frequency (MHz)")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(Palette.textTertiary)
+                    .textCase(.uppercase)
+                    .kerning(0.6)
+                if model.filter.frequencyRange != nil {
+                    Button {
+                        model.setFrequencyRange(nil)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Clear the frequency window")
+                }
+            }
+
+            HStack(spacing: 5) {
+                MHzField(text: mhzBinding(isMin: true), placeholder: "from")
+                Text("–")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Palette.textTertiary)
+                MHzField(text: mhzBinding(isMin: false), placeholder: "to")
+
+                Spacer(minLength: 6)
+
+                ForEach([WiFiBand.band24, .band5, .band6], id: \.self) { band in
+                    FilterChip(
+                        title: band.short,
+                        isOn: model.frequencyPresetIsActive(band),
+                        tint: Palette.bandColor(band)
+                    ) {
+                        model.toggleFrequencyPreset(band)
+                    }
+                    .help("\(band.title): \(Int(band.frequencyRange.lowerBound))–\(Int(band.frequencyRange.upperBound)) MHz")
+                }
+            }
+        }
+    }
+
+    private func mhzBinding(isMin: Bool) -> Binding<String> {
+        Binding(
+            get: {
+                let value = isMin ? model.filter.frequencyMin : model.filter.frequencyMax
+                return value.map { String(format: "%.0f", $0) } ?? ""
+            },
+            set: { raw in
+                let cleaned = raw.filter { $0.isNumber || $0 == "." }
+                let value: Double? = cleaned.isEmpty ? nil : Double(cleaned)
+                if isMin {
+                    model.setFrequencyMin(value)
+                } else {
+                    model.setFrequencyMax(value)
+                }
+            }
+        )
+    }
+}
+
+struct MHzField: View {
+    @Binding var text: String
+    var placeholder: String
+    @Environment(\.snapshotMode) private var snapshot
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if snapshot {
+                Text(text.isEmpty ? placeholder : text)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(text.isEmpty ? Palette.textTertiary : Palette.text)
+            } else {
+                TextField(placeholder, text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .foregroundStyle(Palette.text)
+            }
+        }
+        .padding(.horizontal, 7)
+        .frame(width: 62, height: 22)
+        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
     }
 }
 
@@ -554,6 +694,8 @@ struct ToggleChip: View {
                 }
                 Text(title)
                     .font(.system(size: 10.5, weight: .medium))
+                    .lineLimit(1)
+                    .fixedSize()
                     .foregroundStyle(isOn ? Palette.text : Palette.textSecondary)
             }
             .contentShape(Rectangle())
@@ -643,12 +785,6 @@ struct SignalFloorSlider: View {
                         value = (raw / 5) * 5
                     }
             )
-            .overlay(alignment: .topTrailing) {
-                Text("\(value) dBm")
-                    .font(.mono(9.5, .semibold))
-                    .foregroundStyle(Palette.textTertiary)
-                    .offset(y: -12)
-            }
         }
     }
 }
@@ -692,9 +828,10 @@ struct ActiveFilterSummary: View {
             parts.append(model.filter.securityGroups.map(\.title).sorted().joined(separator: ", "))
         }
         if !model.filter.channelQuery.isEmpty { parts.append("channel \(model.filter.channelQuery)") }
+        if let frequency = model.filter.frequencyLabel { parts.append(frequency) }
         if model.filter.minRSSI > -100 { parts.append("≥ \(model.filter.minRSSI) dBm") }
         if model.filter.secureOnly { parts.append("secure only") }
-        if model.filter.hideHidden { parts.append("hidden excluded") }
+        if model.filter.showHidden { parts.append("hidden shown") }
         return parts.joined(separator: " · ")
     }
 }
@@ -752,6 +889,7 @@ struct NetworkRow: View {
     var isSelected: Bool
     var isConnected: Bool
     var history: NetworkRecord?
+    var unnamedOrdinal: Int?
     @State private var hovering = false
 
     var body: some View {
@@ -774,7 +912,7 @@ struct NetworkRow: View {
                             .foregroundStyle(network.isHidden ? Palette.textSecondary : Palette.text)
                             .lineLimit(1)
                         if network.isHidden {
-                            Text("hidden")
+                            Text(unnamedOrdinal.map { "hidden #\($0)" } ?? "hidden")
                                 .font(.system(size: 8.5, weight: .bold))
                                 .foregroundStyle(Palette.amber)
                                 .padding(.horizontal, 4)
@@ -794,7 +932,7 @@ struct NetworkRow: View {
                         }
                     }
                     HStack(spacing: 5) {
-                        Text(network.vendor ?? (network.nameUnavailable ? "name withheld by macOS" : "Unknown vendor"))
+                        Text(network.vendor ?? network.bssid ?? (network.nameUnavailable ? "name withheld by macOS" : "Unknown vendor"))
                             .font(.rowSubtitle)
                             .foregroundStyle(network.nameUnavailable ? Palette.amber.opacity(0.85) : Palette.textTertiary)
                         if !network.isHidden {

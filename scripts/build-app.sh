@@ -54,8 +54,18 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signature: stable enough for TCC to remember the app between launches.
-codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
+# Prefer a real signing identity: TCC (Location) remembers the app across
+# rebuilds only when the signature is stable. Ad-hoc signatures are keyed by
+# cdhash, so every rebuild looks like a new app and re-prompts.
+IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
+  | awk '/"Apple Development:/{print $2; exit}')}"
+if [[ -n "$IDENTITY" ]]; then
+  echo "▸ signing with: $IDENTITY"
+  codesign --force --deep --sign "$IDENTITY" --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
+else
+  echo "▸ no signing identity found — ad-hoc signing (Location may re-prompt after rebuilds)"
+  codesign --force --deep --sign - --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
+fi
 echo "▸ bundle: $APP"
 codesign --verify --verbose=1 "$APP" 2>&1 | sed 's/^/  /'
 du -sh "$APP"

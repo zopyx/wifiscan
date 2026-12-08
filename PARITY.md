@@ -18,7 +18,8 @@ guides, paraphrased.
 | "Support for all channel bandwidths (20, 40, 80, 160 MHz)" | Implemented | `widthMHz` from `CWChannel.channelWidth`; 320 MHz is not reported by CoreWLAN on this hardware. |
 | "Full support for 2.4 and 5 GHz" + 6 GHz / 6E | Implemented | `WiFiBand` covers 2.4/5/6 GHz; 6 GHz needs 6E-capable hardware and shows up as channel 1…233 with 160 MHz blocks. |
 | "Filter list by SSID/network name, channel, channel band, signal strength" | Implemented | `ScanFilter`: name (also vendor/BSSID), band set, channel (number, `5GHz`, `6e`, MHz), security group, signal floor. |
-| "Filter by frequency" | Implemented | Band chips plus a channel field that accepts channel numbers, a band name or a raw frequency in MHz and matches wide blocks. |
+| "Filter by frequency" | Implemented | Band chips, an explicit **MHz window** (`from` / `to`, so `5170…5330` works) plus one-tap band presets, and a channel field that accepts channel numbers, a band name or a raw frequency in MHz. A network matches when its channel block (centre ± width/2) overlaps the window. |
+| Hidden networks in the scan | Implemented, differently | Access points without an SSID are **excluded by default** (they are noise for most users); a `Hidden N` chip in the filter bar and a "Show hidden" switch re-enable them, and they are then numbered (`hidden #2`) because several APs can share that state. |
 | "Graphs that show nearby networks and how their channels overlap" | Implemented | `ChannelChart` (`Canvas`): x = frequency, bar width = channel width, height = RSSI, per-channel congestion strip. |
 | "Channel recommendation for the best channel plan" | Implemented | `ChannelAnalysis.recommendation`: weighted interference per channel, restricted to 1/6/11 on 2.4 GHz. |
 | "Rate signal quality based on the signal-to-noise ratio (SNR)" | Implemented | SNR in the inspector when the AP reports noise; quality % uses RSSI. |

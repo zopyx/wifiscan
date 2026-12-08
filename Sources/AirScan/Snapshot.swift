@@ -30,13 +30,19 @@ enum Snapshot {
         filtered.filter.query = "FRITZ"
         render(RootView(model: filtered), name: "02-filtered-name.png", size: windowSize, to: dir)
 
-        // 3 — advanced filter panel open, band + security + signal floor active
+        // 3 — advanced filter panel open: band + security + signal floor + frequency window
         let advanced = demoModel()
         advanced.advancedFiltersExpanded = true
-        advanced.filter.bands = [.band5, .band6]
-        advanced.filter.securityGroups = [.wpa3]
-        advanced.filter.minRSSI = -75
+        advanced.filter.securityGroups = [.wpa2, .wpa3]
+        advanced.filter.minRSSI = -80
+        advanced.setFrequencyRange(5170...5330)
         render(RootView(model: advanced), name: "03-filters-open.png", size: windowSize, to: dir)
+
+        // 3b — hidden access points are off by default; this is the opt-in state
+        let hidden = demoModel()
+        hidden.advancedFiltersExpanded = true
+        hidden.setShowHidden(true)
+        render(RootView(model: hidden), name: "03b-hidden-shown.png", size: windowSize, to: dir)
 
         // 4…6 — channel analysis per band
         let bands: [(WiFiBand, String)] = [
@@ -82,6 +88,13 @@ enum Snapshot {
             liveModel.selectedID = liveModel.visibleNetworks.first?.id
             render(RootView(model: liveModel), name: "11-live.png", size: windowSize, to: dir)
             print("live: \(result.networks.count) networks, names redacted: \(result.namesRedacted)")
+
+            // 12 — the same live data narrowed to the U-NII-1 window
+            let windowModel = AppModel()
+            windowModel.ingest(result)
+            windowModel.setFrequencyRange(5150...5250)
+            windowModel.selectedID = windowModel.visibleNetworks.first?.id
+            render(RootView(model: windowModel), name: "12-live-uni1.png", size: windowSize, to: dir)
         }
 
         print("snapshots written to \(dir.path)")

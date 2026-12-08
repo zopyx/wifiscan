@@ -152,15 +152,16 @@ struct SidebarView: View {
         let rssi = connected?.rssi ?? info.rssi
         let channel = connected?.channel ?? info.channel
         let band = connected?.band ?? info.band
+        let unresolved = info.name == "—"
 
         return VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 5) {
                 Circle()
-                    .fill(info.powerOn ? Palette.mint : Palette.rose)
+                    .fill(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .frame(width: 6, height: 6)
-                Text(info.powerOn ? "CONNECTED" : "WI-FI OFF")
+                Text(unresolved ? "CHECKING WI-FI" : (info.powerOn ? "CONNECTED" : "WI-FI OFF"))
                     .font(.system(size: 8.5, weight: .bold))
-                    .foregroundStyle(info.powerOn ? Palette.mint : Palette.rose)
+                    .foregroundStyle(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .kerning(0.9)
                 Spacer(minLength: 0)
                 if info.channel > 0 {
@@ -168,7 +169,7 @@ struct SidebarView: View {
                 }
             }
 
-            Text(ssid ?? (model.namesRedacted ? "Name hidden" : "Not connected"))
+            Text(ssid ?? (model.namesRedacted ? "Name hidden" : (unresolved ? "—" : "Not connected")))
                 .font(.system(size: 12.5, weight: .semibold))
                 .foregroundStyle(Palette.text)
                 .lineLimit(1)
@@ -347,7 +348,7 @@ struct AppMark: View {
             RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
                 .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.8)
             WifiGlyph()
-                .stroke(Color.white, style: StrokeStyle(lineWidth: size * 0.085, lineCap: .round))
+                .stroke(Color.white, style: StrokeStyle(lineWidth: size * 0.062, lineCap: .round))
                 .frame(width: size * 0.56, height: size * 0.44)
                 .offset(y: size * 0.02)
         }
@@ -357,24 +358,34 @@ struct AppMark: View {
 }
 
 /// Three arcs plus a dot — the Wi-Fi mark, drawn as a path so it scales exactly.
+///
+/// The arcs are cubic Béziers, not `addArc`: SwiftUI's `clockwise` flag flips
+/// with the y-down coordinate space, and picking the wrong side sweeps 264°
+/// instead of 96° — which renders as a filled blob at small sizes.
 struct WifiGlyph: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let center = CGPoint(x: rect.midX, y: rect.maxY)
-        let radii: [CGFloat] = [rect.width * 0.50, rect.width * 0.33, rect.width * 0.17]
+        let radii: [CGFloat] = [rect.width * 0.48, rect.width * 0.32, rect.width * 0.17]
+
+        let start = 222.0 * Double.pi / 180
+        let end = 318.0 * Double.pi / 180
+        let k = 4.0 / 3.0 * tan((end - start) / 4)
+
         for radius in radii {
-            path.addArc(
-                center: center,
-                radius: radius,
-                startAngle: .degrees(225),
-                endAngle: .degrees(315),
-                clockwise: false
-            )
+            let r = Double(radius)
+            let p1 = CGPoint(x: Double(center.x) + r * cos(start), y: Double(center.y) + r * sin(start))
+            let p2 = CGPoint(x: Double(center.x) + r * cos(end), y: Double(center.y) + r * sin(end))
+            let c1 = CGPoint(x: Double(p1.x) - k * r * sin(start), y: Double(p1.y) + k * r * cos(start))
+            let c2 = CGPoint(x: Double(p2.x) + k * r * sin(end), y: Double(p2.y) - k * r * cos(end))
+            path.move(to: p1)
+            path.addCurve(to: p2, control1: c1, control2: c2)
         }
-        let dotRadius = max(1, rect.width * 0.035)
+
+        let dotRadius = max(1.2, rect.width * 0.044)
         path.addEllipse(in: CGRect(
             x: center.x - dotRadius,
-            y: center.y - dotRadius * 2,
+            y: center.y - dotRadius * 2.1,
             width: dotRadius * 2,
             height: dotRadius * 2
         ))

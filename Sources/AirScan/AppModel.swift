@@ -160,8 +160,10 @@ struct Preferences: Codable, Equatable {
     var bands: [String] = []
     var securityGroups: [String] = []
     var minRSSI: Int = -100
+    var frequencyMin: Double? = nil
+    var frequencyMax: Double? = nil
     var secureOnly = false
-    var hideHidden = false
+    var showHidden = false
     var autoRefreshSeconds = 0
     var sortKey = SortKey.signal.rawValue
     var sortAscending = false
@@ -212,7 +214,7 @@ final class AppModel {
     private let permission = LocationPermission()
     private var refreshTask: Task<Void, Never>?
     private var toastTask: Task<Void, Never>?
-    private var pendingSave = false
+    private var redactionRetries = 0
 
     init(scanner: WiFiScanning? = nil) {
         self.scanner = scanner ?? CoreWiFiScanner()
@@ -264,11 +266,21 @@ final class AppModel {
     }
 
     var subtitle: String {
+        if isScanning && networks.isEmpty { return "Scanning for access points…" }
         let shown = visibleNetworks.count
-        if filter.isActive {
+        if isNarrowed {
             return "\(shown) of \(networks.count) shown · filtered"
         }
+        if hiddenCount > 0 && !filter.showHidden {
+            return "\(shown) visible · \(hiddenCount) hidden"
+        }
         return "\(shown) network\(shown == 1 ? "" : "s") in range"
+    }
+
+    /// True when the user actually narrowed the list — showing hidden networks is
+    /// a widening action and must not read as "filtered".
+    var isNarrowed: Bool {
+        filter.activeCount - (filter.showHidden ? 1 : 0) > 0
     }
 
     // MARK: Lifecycle
@@ -319,14 +331,26 @@ final class AppModel {
         lastScan = Date()
         scanCount += 1
         history.record(result.networks)
-        if scanCount % 4 == 0 {
-            history.prune(keeping: Set(result.networks.map(\.id)))
-            history.save()
-        }
+        history.prune(keeping: Set(result.networks.map(\.id)))
+        history.save()
         if let selectedID, !networks.contains(where: { $0.id == selectedID }) {
             self.selectedID = nil
         }
         state = .ready
+
+        // CoreWLAN can answer the very first scan of a freshly launched process
+        // before the Location session is wired up, handing back redacted names.
+        // Retry a couple of times when we know the grant exists.
+        if result.namesRedacted, location == .granted, !demoMode, redactionRetries < 3 {
+            redactionRetries += 1
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1.5))
+                guard let self, !self.isScanning else { return }
+                await self.scan()
+            }
+        } else if !result.namesRedacted {
+            redactionRetries = 0
+        }
     }
 
     // MARK: Selection
@@ -364,7 +388,7 @@ final class AppModel {
     }
 
     func setSecureOnly(_ on: Bool) { filter.secureOnly = on; savePreferences() }
-    func setHideHidden(_ on: Bool) { filter.hideHidden = on; savePreferences() }
+    func setShowHidden(_ on: Bool) { filter.showHidden = on; savePreferences() }
     func resetFilter() { filter.reset() ; savePreferences() }
 
     func setSort(_ key: SortKey) {
@@ -378,6 +402,36 @@ final class AppModel {
     }
 
     func setChannelQuery(_ query: String) { filter.channelQuery = query }
+
+    // MARK: Frequency
+
+    func setFrequencyMin(_ value: Double?) {
+        filter.frequencyMin = value
+        savePreferences()
+    }
+
+    func setFrequencyMax(_ value: Double?) {
+        filter.frequencyMax = value
+        savePreferences()
+    }
+
+    func setFrequencyRange(_ range: ClosedRange<Double>?) {
+        filter.setFrequencyRange(range)
+        savePreferences()
+    }
+
+    /// Tapping a band preset applies its MHz window, tapping it again clears it.
+    func toggleFrequencyPreset(_ band: WiFiBand) {
+        if filter.frequencyRange == band.frequencyRange {
+            setFrequencyRange(nil)
+        } else {
+            setFrequencyRange(band.frequencyRange)
+        }
+    }
+
+    func frequencyPresetIsActive(_ band: WiFiBand) -> Bool {
+        filter.frequencyRange == band.frequencyRange
+    }
 
     // MARK: Auto refresh
 
@@ -517,8 +571,10 @@ final class AppModel {
             WiFiSecurity.Group.allCases.first { $0.rawValue == raw }
         })
         filter.minRSSI = prefs.minRSSI
+        filter.frequencyMin = prefs.frequencyMin
+        filter.frequencyMax = prefs.frequencyMax
         filter.secureOnly = prefs.secureOnly
-        filter.hideHidden = prefs.hideHidden
+        filter.showHidden = prefs.showHidden
         filter.sortKey = SortKey(rawValue: prefs.sortKey) ?? .signal
         filter.sortAscending = prefs.sortAscending
         autoRefresh = AutoRefresh(rawValue: prefs.autoRefreshSeconds) ?? .off
@@ -530,8 +586,10 @@ final class AppModel {
         prefs.bands = filter.bands.map(\.rawValue).sorted()
         prefs.securityGroups = filter.securityGroups.map(\.rawValue).sorted()
         prefs.minRSSI = filter.minRSSI
+        prefs.frequencyMin = filter.frequencyMin
+        prefs.frequencyMax = filter.frequencyMax
         prefs.secureOnly = filter.secureOnly
-        prefs.hideHidden = filter.hideHidden
+        prefs.showHidden = filter.showHidden
         prefs.sortKey = filter.sortKey.rawValue
         prefs.sortAscending = filter.sortAscending
         prefs.autoRefreshSeconds = autoRefresh.rawValue

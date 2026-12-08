@@ -7,24 +7,46 @@ public struct ScanFilter: Equatable, Sendable {
     public var bands: Set<WiFiBand> = []
     public var securityGroups: Set<WiFiSecurity.Group> = []
     public var channelQuery: String = ""
+    /// Inclusive frequency window in MHz. A network matches when its channel
+    /// block (centre ± width/2) touches the window.
+    public var frequencyMin: Double? = nil
+    public var frequencyMax: Double? = nil
     public var minRSSI: Int = -100
     public var secureOnly: Bool = false
-    public var hideHidden: Bool = false
-    public var hiddenOnly: Bool = false
+    /// Networking convention: access points that broadcast no SSID are noise for
+    /// most people, so they stay out of the list until asked for.
+    public var showHidden: Bool = false
     public var sortKey: SortKey = .signal
     public var sortAscending: Bool = false
 
     public init() {}
+
+    public var frequencyRange: ClosedRange<Double>? {
+        guard frequencyMin != nil || frequencyMax != nil else { return nil }
+        let low = frequencyMin ?? 0
+        let high = frequencyMax ?? 100_000
+        return low <= high ? low...high : high...low
+    }
+
+    public var frequencyLabel: String? {
+        guard let range = frequencyRange else { return nil }
+        return String(format: "%.0f–%.0f MHz", range.lowerBound, range.upperBound)
+    }
+
+    public mutating func setFrequencyRange(_ range: ClosedRange<Double>?) {
+        frequencyMin = range?.lowerBound
+        frequencyMax = range?.upperBound
+    }
 
     public var isActive: Bool {
         !query.trimmingCharacters(in: .whitespaces).isEmpty
             || !bands.isEmpty
             || !securityGroups.isEmpty
             || !channelQuery.trimmingCharacters(in: .whitespaces).isEmpty
+            || frequencyRange != nil
             || minRSSI > -100
             || secureOnly
-            || hideHidden
-            || hiddenOnly
+            || showHidden
     }
 
     public var activeCount: Int {
@@ -33,10 +55,10 @@ public struct ScanFilter: Equatable, Sendable {
         if !bands.isEmpty { n += 1 }
         if !securityGroups.isEmpty { n += 1 }
         if !channelQuery.trimmingCharacters(in: .whitespaces).isEmpty { n += 1 }
+        if frequencyRange != nil { n += 1 }
         if minRSSI > -100 { n += 1 }
         if secureOnly { n += 1 }
-        if hideHidden { n += 1 }
-        if hiddenOnly { n += 1 }
+        if showHidden { n += 1 }
         return n
     }
 
@@ -53,8 +75,12 @@ public struct ScanFilter: Equatable, Sendable {
         if !securityGroups.isEmpty && !securityGroups.contains(network.security.group) { return false }
         if network.rssi < minRSSI { return false }
         if secureOnly && !network.security.isSecure { return false }
-        if hideHidden && network.isHidden { return false }
-        if hiddenOnly && !network.isHidden { return false }
+        if !showHidden && network.isHidden { return false }
+
+        if let window = frequencyRange {
+            let block = ChannelMath.block(center: network.channel, width: network.widthMHz, band: network.band)
+            if block.high < window.lowerBound || block.low > window.upperBound { return false }
+        }
 
         let trimmedChannel = channelQuery.trimmingCharacters(in: .whitespaces)
         if !trimmedChannel.isEmpty {
@@ -142,6 +168,16 @@ public extension WiFiBand {
         case .band5: return 1
         case .band6: return 2
         case .unknown: return 3
+        }
+    }
+
+    /// The frequency span this band covers, in MHz.
+    var frequencyRange: ClosedRange<Double> {
+        switch self {
+        case .band24: return 2400...2483.5
+        case .band5: return 5150...5895
+        case .band6: return 5925...7125
+        case .unknown: return 0...100_000
         }
     }
 }
