@@ -34,6 +34,8 @@ sidecar, no third-party packages, no telemetry.
 - **Channel analysis** per band: an occupancy chart where a bar's width is the
   channel width and its height the signal, per-channel congestion scoring and a
   recommendation for the quietest channel (restricted to 1/6/11 on 2.4 GHz).
+  It can also be docked under the network list (`Channels` chip, `⇧⌘K`) so both
+  views share one page.
 - **Signal history** per network, kept across launches, drawn as a sparkline in
   the inspector.
 - **Auto-refresh** every 2/5/10/30 s, CSV export of exactly what is on screen,
@@ -111,6 +113,7 @@ xcrun notarytool store-credentials AirScanNotary \
 | `⌘F` | Focus the name filter |
 | `⌘E` | Export the visible networks as CSV |
 | `⌘I` | Show/hide the inspector |
+| `⇧⌘K` | Show/hide the channel panel on the Networks page |
 | `⇧⌘C` | Copy the visible table as CSV |
 | `⇧⌘D` | Toggle demo mode |
 | `⇧⌘A` | About |
@@ -145,6 +148,35 @@ is testable without hardware.
 ./.build/debug/AirScan --self-test   # drives the real model, prints scan/export state
 ./.build/debug/AirScan --snapshot shots [--live]
 ```
+
+## Mac App Store
+
+The bundle ID **`de.zopyx.airscan`** is registered in the developer portal
+(`NM82D7K2J7`, platform UNIVERSAL, so it covers macOS).
+
+```sh
+./scripts/build-app.sh --mas   # sandboxed build/AirScan-mas.app + AirScan-1.0.0.pkg
+./scripts/upload-to-asc.sh     # iTMSTransporter with the App Store Connect API key
+```
+
+`--mas` builds a separate `build/AirScan-mas.app`, signs it with
+`Resources/AirScan.entitlements` (App Sandbox, Location, user-selected files) and
+wraps it into a `.pkg`. Everything else is unchanged; the sandbox does move
+`Application Support` into `~/Library/Containers/de.zopyx.airscan/`, and the
+sandboxed build needs its own one-time Location approval.
+
+What is *not* automated, and why:
+
+- **The app record itself.** App Store Connect has no public API for creating an
+  app; it is a web-UI step (My Apps → + → New App), then pick the bundle ID,
+  name, primary language and SKU. Builds, TestFlight and metadata are API work.
+- **The distribution certificates.** The account currently holds only Apple
+  Development certificates. Uploading needs *Apple Distribution* (app) plus
+  *Mac Installer Distribution* (pkg); notarizing outside the store needs
+  *Developer ID Application*.
+- **App review notes.** Worth saying plainly that the app only reads CoreWLAN
+  scan results, requests Location solely because macOS gates SSIDs behind it,
+  and makes no network calls of its own.
 
 ## Privacy
 

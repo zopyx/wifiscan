@@ -168,6 +168,7 @@ struct Preferences: Codable, Equatable {
     var sortKey = SortKey.signal.rawValue
     var sortAscending = false
     var inspectorVisible = true
+    var showChannelsPanel = false
 
     static let storageKey = "AirScan.preferences"
 
@@ -209,6 +210,8 @@ final class AppModel {
     var lastError: String?
     var advancedFiltersExpanded = false
     var channelsBand: WiFiBand = .band5
+    /// Optional: draw the channel analysis below the list on the Networks page.
+    var showChannelsPanel = false
 
     private var scanner: WiFiScanning
     private let permission = LocationPermission()
@@ -389,6 +392,7 @@ final class AppModel {
 
     func setSecureOnly(_ on: Bool) { filter.secureOnly = on; savePreferences() }
     func setShowHidden(_ on: Bool) { filter.showHidden = on; savePreferences() }
+    func setShowChannelsPanel(_ on: Bool) { showChannelsPanel = on; savePreferences() }
     func resetFilter() { filter.reset() ; savePreferences() }
 
     func setSort(_ key: SortKey) {
@@ -579,6 +583,7 @@ final class AppModel {
         filter.sortAscending = prefs.sortAscending
         autoRefresh = AutoRefresh(rawValue: prefs.autoRefreshSeconds) ?? .off
         inspectorVisible = prefs.inspectorVisible
+        showChannelsPanel = prefs.showChannelsPanel
     }
 
     private func savePreferences() {
@@ -594,6 +599,7 @@ final class AppModel {
         prefs.sortAscending = filter.sortAscending
         prefs.autoRefreshSeconds = autoRefresh.rawValue
         prefs.inspectorVisible = inspectorVisible
+        prefs.showChannelsPanel = showChannelsPanel
         prefs.save()
     }
 

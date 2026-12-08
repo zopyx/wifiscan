@@ -9,11 +9,20 @@ VERSION="1.0.0"
 BUILD="1"
 
 CONFIG="${1:-release}"
+APPSTORE=0
+[[ "${2:-}" == "--mas" || "${1:-}" == "--mas" ]] && APPSTORE=1
+if [[ "${1:-}" == "--mas" ]]; then CONFIG="release"; fi
+
 echo "▸ building ($CONFIG)"
 swift build -c "$CONFIG"
 BIN="$(swift build -c "$CONFIG" --show-bin-path)/$APP_NAME"
 
 APP="build/$APP_NAME.app"
+ENTITLEMENTS="Resources/$APP_NAME.entitlements"
+if [[ "$APPSTORE" == "1" ]]; then
+  APP="build/$APP_NAME-mas.app"
+  echo "▸ App Store variant: $APP (sandboxed)"
+fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
@@ -53,6 +62,38 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+if [[ "$APPSTORE" == "1" ]]; then
+  DIST_IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
+    | awk '/"Apple Distribution:|"3rd Party Mac Developer Application:/{print $2; exit}')}"
+  if [[ -n "$DIST_IDENTITY" ]]; then
+    echo "▸ signing for the App Store with: $DIST_IDENTITY"
+    codesign --force --options runtime --timestamp \
+      --entitlements "$ENTITLEMENTS" --sign "$DIST_IDENTITY" \
+      --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
+  else
+    echo "▸ no App Store distribution identity — ad-hoc signing WITH sandbox entitlements"
+    echo "  (runs locally; upload still needs an Apple Distribution certificate)"
+    codesign --force --options runtime \
+      --entitlements "$ENTITLEMENTS" --sign - \
+      --identifier "$BUNDLE_ID" "$APP" 2>&1 | sed 's/^/  /'
+  fi
+  codesign --verify --verbose=1 "$APP" 2>&1 | sed 's/^/  /'
+  echo "▸ entitlements in use:"
+  codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -p - 2>/dev/null | sed 's/^/  /'
+
+  INSTALLER_IDENTITY="$(security find-identity -v -p basic 2>/dev/null \
+    | awk '/"3rd Party Mac Developer Installer:|"Mac Installer Distribution:/{print $2; exit}')"
+  PKG="build/$APP_NAME-$VERSION.pkg"
+  if [[ -n "$INSTALLER_IDENTITY" ]]; then
+    productbuild --component "$APP" /Applications --sign "$INSTALLER_IDENTITY" "$PKG"
+  else
+    productbuild --component "$APP" /Applications "$PKG"
+  fi
+  echo "▸ upload package: $PKG ($(du -h "$PKG" | cut -f1))"
+  du -sh "$APP"
+  exit 0
+fi
 
 # Prefer a Developer ID (notarizable, stable), then an Apple Development cert
 # (stable enough for TCC across rebuilds), then ad-hoc.

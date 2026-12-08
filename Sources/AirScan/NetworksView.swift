@@ -69,6 +69,10 @@ struct NetworksView: View {
                 networkList
             }
 
+            if model.showChannelsPanel && !model.visibleNetworks.isEmpty {
+                ChannelPanel(model: model)
+            }
+
             footer
         }
     }
@@ -164,6 +168,83 @@ struct NetworksView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
         .background(Color.white.opacity(0.02))
+        .overlay(alignment: .top) { Hairline() }
+    }
+}
+
+// MARK: - Inline channel panel
+
+/// Optional half of the "Networks" page: the channel analysis for one band,
+/// without leaving the list. Toggled from the filter bar or `⇧⌘K`.
+struct ChannelPanel: View {
+    var model: AppModel
+
+    private var band: WiFiBand { model.channelsBand }
+    private var bars: [ChannelBar] { ChannelAnalysis.bars(for: model.networks, band: band) }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "chart.bar.xaxis")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Palette.cyan)
+                Text("Channel usage")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(Palette.text)
+
+                ForEach([WiFiBand.band24, .band5, .band6], id: \.self) { candidate in
+                    FilterChip(
+                        title: candidate.short,
+                        isOn: band == candidate,
+                        tint: Palette.bandColor(candidate)
+                    ) {
+                        model.channelsBand = candidate
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                if let recommendation = ChannelAnalysis.recommendation(for: model.networks, band: band) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 9, weight: .bold))
+                        Text("quietest: channel \(recommendation.channel)")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(Palette.mint)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Palette.mint.opacity(0.12)))
+                    .overlay(Capsule().strokeBorder(Palette.mint.opacity(0.26), lineWidth: 1))
+                }
+
+                Button {
+                    model.setShowChannelsPanel(false)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Palette.textTertiary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Hide the channel panel")
+            }
+
+            if bars.isEmpty {
+                Text("No access points on \(band.title)")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Palette.textTertiary)
+                    .frame(maxWidth: .infinity, minHeight: 168)
+            } else {
+                ChannelChart(bars: bars, band: band)
+                    .frame(height: 168)
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+        .background(Color.white.opacity(0.022))
         .overlay(alignment: .top) { Hairline() }
     }
 }
@@ -403,6 +484,16 @@ struct FilterBar: View {
                 }
 
                 Divider().frame(height: 16).overlay(Palette.hairline)
+
+                FilterChip(
+                    title: "Channels",
+                    isOn: model.showChannelsPanel,
+                    tint: Palette.cyan,
+                    systemImage: "chart.bar.xaxis"
+                ) {
+                    model.setShowChannelsPanel(!model.showChannelsPanel)
+                }
+                .help("Show the channel analysis on this page too")
 
                 if model.hiddenCount > 0 || model.filter.showHidden {
                     FilterChip(

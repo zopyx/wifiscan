@@ -72,6 +72,10 @@ struct AppCommands: Commands {
             .keyboardShortcut("i", modifiers: .command)
             Button("Copy Network Table") { model.copySummary() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
+            Button(model.showChannelsPanel ? "Hide Channel Panel" : "Show Channel Panel") {
+                model.setShowChannelsPanel(!model.showChannelsPanel)
+            }
+            .keyboardShortcut("k", modifiers: [.command, .shift])
             Divider()
             Button("Search Networks") {
                 NotificationCenter.default.post(name: .focusSearchField, object: nil)

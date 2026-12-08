@@ -44,6 +44,18 @@ enum Snapshot {
         hidden.setShowHidden(true)
         render(RootView(model: hidden), name: "03b-hidden-shown.png", size: windowSize, to: dir)
 
+        // 3c — networks and channels on one page (taller window, fewer rows)
+        let combined = demoModel()
+        combined.setShowChannelsPanel(true)
+        combined.channelsBand = .band5
+        render(
+            RootView(model: combined),
+            name: "03c-combined.png",
+            size: CGSize(width: 1280, height: 1060),
+            to: dir,
+            rowLimit: 10
+        )
+
         // 4…6 — channel analysis per band
         let bands: [(WiFiBand, String)] = [
             (.band5, "04-channels-5ghz.png"),
@@ -128,13 +140,14 @@ enum Snapshot {
         name: String,
         size: CGSize,
         to dir: URL,
-        background: Color = Palette.inkDeep
+        background: Color = Palette.inkDeep,
+        rowLimit: Int = 10
     ) {
         let content = view
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, .dark)
             .environment(\.snapshotMode, true)
-            .environment(\.snapshotRowLimit, 10)
+            .environment(\.snapshotRowLimit, rowLimit)
             .background(background)
 
         let renderer = ImageRenderer(content: content)
