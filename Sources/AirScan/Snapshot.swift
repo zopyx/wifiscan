@@ -18,6 +18,31 @@ enum Snapshot {
 
     static var wantsLive: Bool { CommandLine.arguments.contains("--live") }
 
+    /// 1440×900 pt at scale 2 = 2880×1800 px, one of the screenshot sizes the
+    /// App Store accepts for macOS.
+    static func renderAppStoreShots(into dir: URL) {
+        let size = CGSize(width: 1440, height: 900)
+
+        let main = demoModel()
+        main.appStorePresentation = true
+        render(RootView(model: main), name: "airscan-store-1-networks.png", size: size, to: dir, rowLimit: 11)
+
+        let channels = demoModel()
+        channels.appStorePresentation = true
+        channels.section = .channels
+        channels.channelsBand = .band5
+        channels.inspectorVisible = false
+        render(RootView(model: channels), name: "airscan-store-2-channels.png", size: size, to: dir)
+
+        let combined = demoModel()
+        combined.appStorePresentation = true
+        combined.setShowChannelsPanel(true)
+        combined.channelsBand = .band24
+        render(RootView(model: combined), name: "airscan-store-3-combined.png", size: size, to: dir, rowLimit: 9)
+
+        print("app store screenshots written to \(dir.path)")
+    }
+
     static func renderAll(into dir: URL, live: Bool) {
         let windowSize = CGSize(width: 1280, height: 840)
 

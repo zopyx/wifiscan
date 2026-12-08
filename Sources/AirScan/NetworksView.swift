@@ -41,7 +41,7 @@ struct NetworksView: View {
                     .padding(.bottom, 10)
             }
 
-            if model.demoMode {
+            if model.demoMode && !model.appStorePresentation {
                 DemoBanner(model: model)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)

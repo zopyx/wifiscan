@@ -212,6 +212,8 @@ final class AppModel {
     var channelsBand: WiFiBand = .band5
     /// Optional: draw the channel analysis below the list on the Networks page.
     var showChannelsPanel = false
+    /// Hides the "demo data" chrome for App Store screenshots only.
+    var appStorePresentation = false
 
     private var scanner: WiFiScanning
     private let permission = LocationPermission()
@@ -262,7 +264,7 @@ final class AppModel {
     var hiddenCount: Int { networks.filter(\.isHidden).count }
 
     var statusLine: String {
-        if demoMode { return "Demo data" }
+        if demoMode && !appStorePresentation { return "Demo data" }
         guard !networks.isEmpty else { return lastScan == nil ? "Not scanned yet" : "No networks in range" }
         let seconds = String(format: "%.1f s", scanDuration)
         return "\(networks.count) networks · scan \(seconds)"

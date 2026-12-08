@@ -39,7 +39,11 @@ private enum SnapshotHook {
     static func runIfRequested() {
         MainActor.assumeIsolated {
             if let dir = Snapshot.directory {
-                Snapshot.renderAll(into: dir, live: Snapshot.wantsLive)
+                if CommandLine.arguments.contains("--appstore") {
+                    Snapshot.renderAppStoreShots(into: dir)
+                } else {
+                    Snapshot.renderAll(into: dir, live: Snapshot.wantsLive)
+                }
                 exit(0)
             }
             if CommandLine.arguments.contains("--self-test") {
