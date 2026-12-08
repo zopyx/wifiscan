@@ -63,6 +63,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+if [[ "$APPSTORE" == "1" && -f "build/$APP_NAME.provisionprofile" ]]; then
+  cp "build/$APP_NAME.provisionprofile" "$APP/Contents/embedded.provisionprofile"
+  echo "▸ embedded provisioning profile: build/$APP_NAME.provisionprofile"
+fi
+
 if [[ "$APPSTORE" == "1" ]]; then
   DIST_IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
     | awk '/"Apple Distribution:|"3rd Party Mac Developer Application:/{print $2; exit}')}"

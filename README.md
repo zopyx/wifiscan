@@ -155,9 +155,15 @@ The bundle ID **`de.zopyx.airscan`** is registered in the developer portal
 (`NM82D7K2J7`, platform UNIVERSAL, so it covers macOS).
 
 ```sh
-./scripts/build-app.sh --mas   # sandboxed build/AirScan-mas.app + AirScan-1.0.0.pkg
-./scripts/upload-to-asc.sh     # iTMSTransporter with the App Store Connect API key
+./scripts/appstore/create_signing.py   # Mac App Distribution + Installer certs, MAC_APP_STORE profile
+./scripts/build-app.sh --mas           # sandboxed app + embedded profile + signed .pkg
+./scripts/appstore/upload_build.py     # transporter upload, then polls /v1/builds until VALID
 ```
+
+The first step needs an App Store Connect API key with the **Admin** role. A key
+with a lesser role gets `HTTP 500 UNEXPECTED_ERROR` from
+`POST /v1/certificates` for every certificate type (verified with `DEVELOPMENT`
+too), which reads like an Apple outage but means "not allowed".
 
 `--mas` builds a separate `build/AirScan-mas.app`, signs it with
 `Resources/AirScan.entitlements` (App Sandbox, Location, user-selected files) and
