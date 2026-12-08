@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="AirScan"
 BUNDLE_ID="de.zopyx.airscan"
+TEAM_ID="4PC9Z56E47"
 VERSION="1.0.0"
 BUILD="1"
 
@@ -63,7 +64,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-if [[ "$APPSTORE" == "1" && -f "build/$APP_NAME.provisionprofile" ]]; then
+if [[ "$APPSTORE" == "1" ]]; then
+  # Mac App Store builds must also carry the identifiers from the profile;
+  # codesign does not add them, Xcode does.
+  MAS_ENTITLEMENTS="build/$APP_NAME-mas.entitlements"
+  cp "$ENTITLEMENTS" "$MAS_ENTITLEMENTS"
+  /usr/libexec/PlistBuddy -c "Add :com.apple.application-identifier string $TEAM_ID.$BUNDLE_ID" "$MAS_ENTITLEMENTS" >/dev/null 2>&1 \
+    || /usr/libexec/PlistBuddy -c "Set :com.apple.application-identifier $TEAM_ID.$BUNDLE_ID" "$MAS_ENTITLEMENTS"
+  /usr/libexec/PlistBuddy -c "Add :com.apple.developer.team-identifier string $TEAM_ID" "$MAS_ENTITLEMENTS" >/dev/null 2>&1 \
+    || /usr/libexec/PlistBuddy -c "Set :com.apple.developer.team-identifier $TEAM_ID" "$MAS_ENTITLEMENTS"
+  ENTITLEMENTS="$MAS_ENTITLEMENTS"
+fi
+
+if [[ "$APPSTORE" == "1" ]] && [[ -f "build/$APP_NAME.provisionprofile" ]]; then
   cp "build/$APP_NAME.provisionprofile" "$APP/Contents/embedded.provisionprofile"
   echo "▸ embedded provisioning profile: build/$APP_NAME.provisionprofile"
 fi
