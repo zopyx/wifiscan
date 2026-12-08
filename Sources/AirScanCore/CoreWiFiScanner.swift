@@ -202,15 +202,18 @@ public final class CoreWiFiScanner: WiFiScanning, @unchecked Sendable {
 }
 
 extension CWPHYMode {
+    /// Raw values, not enum cases: `CWPHYMode.mode11be` only exists in newer SDKs,
+    /// so naming the cases would make the package uncompilable on an older Xcode.
+    /// Unknown values (a newer chip on an older SDK) simply fall through.
     var swiftName: String {
-        switch self {
-        case .mode11a: return "a"
-        case .mode11b: return "b"
-        case .mode11g: return "g"
-        case .mode11n: return "n"
-        case .mode11ac: return "ac"
-        case .mode11ax: return "ax"
-        case .mode11be: return "be"
+        switch rawValue {
+        case 1: return "a"
+        case 2: return "b"
+        case 3: return "g"
+        case 4: return "n"
+        case 5: return "ac"
+        case 6: return "ax"
+        case 7: return "be"
         default: return "—"
         }
     }
