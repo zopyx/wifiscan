@@ -149,16 +149,26 @@ final class ScanFilterChannelQueryTests: XCTestCase {
         }
     }
 
-    /// KNOWN LIBRARY LIMITATION (see report): an 80 MHz block on primary channel 36
-    /// really spans 5170–5250 MHz (channels 36/40/44/48), but
-    /// `ChannelMath.block(center:width:band:)` centres the span on 5180 and so ends
-    /// at 5220 — channel 48 (5240 MHz) falls outside. This test pins the current
-    /// behaviour so a future fix is a deliberate, visible change.
-    func testPlainChannelNumberLastChannelOfWideBlockIsNotCovered() {
+    /// An 80 MHz block on primary channel 36 spans 5170–5250 MHz, so every
+    /// channel in the group (36/40/44/48) must match its number.
+    func testPlainChannelNumberMatchesLastChannelOfWideBlock() {
         var filter = ScanFilter()
         filter.channelQuery = "48"
-        XCTAssertFalse(filter.matches(wide80On36),
-                       "current implementation stops at 5220 MHz; expected to match per the 80 MHz block definition")
+        XCTAssertTrue(filter.matches(wide80On36), "ch 48 (5240 MHz) is inside the 5170–5250 block")
+    }
+
+    func testWideBlockGeometryIsCentredOnTheGroup() {
+        let block = ChannelMath.block(center: 36, width: 80, band: .band5)
+        XCTAssertEqual(block.low, 5170, accuracy: 0.001)
+        XCTAssertEqual(block.high, 5250, accuracy: 0.001)
+
+        let wide160 = ChannelMath.block(center: 36, width: 160, band: .band5)
+        XCTAssertEqual(wide160.low, 5170, accuracy: 0.001)
+        XCTAssertEqual(wide160.high, 5330, accuracy: 0.001)
+
+        let sixGHz = ChannelMath.block(center: 37, width: 160, band: .band6)
+        XCTAssertEqual(sixGHz.low, 6105, accuracy: 0.001)
+        XCTAssertEqual(sixGHz.high, 6265, accuracy: 0.001)
     }
 
     func testChannelNumberDoesNotMatchAnotherBandChannel() {
@@ -190,14 +200,15 @@ final class ScanFilterChannelQueryTests: XCTestCase {
         XCTAssertFalse(filter.matches(makeNetwork(channel: 1, width: 20, band: .band5)))
     }
 
-    /// KNOWN LIBRARY LIMITATION (see report): the doc comment on
-    /// `ScanFilter.channelMatches` claims a bare "2.4" is accepted, but the band
-    /// branch only fires on "ghz"/"6e" and "2.4" then fails `Int(...)`, so such a
-    /// query matches nothing.
-    func testBareDecimalBandQueryMatchesNothing() {
+    /// A bare decimal band query is accepted: "2.4" means the 2.4 GHz band.
+    func testBareDecimalBandQueryMatchesBand() {
         var filter = ScanFilter()
         filter.channelQuery = "2.4"
-        XCTAssertFalse(filter.matches(makeNetwork(channel: 1, width: 20, band: .band24)))
+        XCTAssertTrue(filter.matches(makeNetwork(channel: 1, width: 20, band: .band24)))
+        XCTAssertFalse(filter.matches(makeNetwork(channel: 36, width: 80, band: .band5)))
+
+        filter.channelQuery = "6.0"
+        XCTAssertTrue(filter.matches(makeNetwork(channel: 37, width: 160, band: .band6)))
     }
 
     func testRawMHzValueMatchesBlock() {

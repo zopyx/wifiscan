@@ -99,11 +99,15 @@ final class ChannelMathTests: XCTestCase {
     }
 
     func testBlockHalfWidthPerWidth() {
-        let widths = [20, 40, 80, 160]
-        for width in widths {
+        // A wide channel is reported by its *primary* channel, so the block centre
+        // shifts with the width: ch 36 is the middle of a 20 MHz channel but the
+        // first channel of the 40/80/160 MHz groups around it.
+        let centres: [Int: Double] = [20: 5180, 40: 5190, 80: 5210, 160: 5250]
+        for (width, centre) in centres {
             let block = ChannelMath.block(center: 36, width: width, band: .band5)
             XCTAssertEqual(block.high - block.low, Double(width), "span for \(width) MHz")
-            XCTAssertEqual((block.low + block.high) / 2, 5180, accuracy: 0.0001)
+            XCTAssertEqual((block.low + block.high) / 2, centre, accuracy: 0.0001,
+                           "centre for \(width) MHz on ch 36")
         }
     }
 
@@ -120,8 +124,8 @@ final class ChannelMathTests: XCTestCase {
     }
 
     func testOverlapAcrossBandsIsFalse() {
-        let five = (channel: 36, width: 80, band: WiFiBand.band5)   // 5140…5220
-        let six = (channel: 36, width: 80, band: WiFiBand.band6)    // 6090…6170
+        let five = (channel: 36, width: 80, band: WiFiBand.band5)   // 5170…5250
+        let six = (channel: 36, width: 80, band: WiFiBand.band6)    // 6105…6185
         XCTAssertFalse(ChannelMath.overlaps(a: five, b: six))
         XCTAssertFalse(ChannelMath.overlaps(a: six, b: five))
     }

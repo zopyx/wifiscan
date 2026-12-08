@@ -291,12 +291,45 @@ public enum ChannelMath {
         Double(max(20, width))
     }
 
-    /// The block of channels an 80/160 MHz network actually sits on.
+    /// Channel number of the first 20 MHz sub-channel of the block a network sits on.
+    ///
+    /// The channel macOS reports for a wide network is the *primary* channel, which
+    /// is not the middle of the group: an 80 MHz AP on ch 36 occupies 36…48.
+    public static func blockStartChannel(channel: Int, width: Int, band: WiFiBand) -> Int {
+        let step = max(4, (max(20, width) / 20) * 4) // 20 MHz = 4 channel numbers
+        switch band {
+        case .band24:
+            if channel <= 5 { return 1 }
+            if channel <= 10 { return 6 }
+            return 11
+        case .band5:
+            if channel >= 149 { return 149 + ((channel - 149) / step) * step }
+            if (36...64).contains(channel) { return 36 + ((channel - 36) / step) * step }
+            if (100...144).contains(channel) { return 100 + ((channel - 100) / step) * step }
+            return channel
+        case .band6:
+            return 1 + ((max(1, channel) - 1) / step) * step
+        case .unknown:
+            return channel
+        }
+    }
+
+    /// Centre frequency (MHz) of the block a network actually occupies.
+    public static func blockCenterMHz(channel: Int, width: Int, band: WiFiBand) -> Double {
+        let span = max(20, width)
+        guard span > 20 else { return frequencyMHz(channel: channel, band: band) }
+        let base = blockStartChannel(channel: channel, width: span, band: band)
+        let baseFrequency = frequencyMHz(channel: base, band: band)
+        guard baseFrequency > 0 else { return frequencyMHz(channel: channel, band: band) }
+        return baseFrequency + Double(span) / 2 - 10
+    }
+
+    /// The frequency span an 80/160 MHz network actually occupies.
     public static func block(center: Int, width: Int, band: WiFiBand) -> (low: Double, high: Double) {
-        let f = frequencyMHz(channel: center, band: band)
-        guard f > 0 else { return (0, 0) }
+        let middle = blockCenterMHz(channel: center, width: width, band: band)
+        guard middle > 0 else { return (0, 0) }
         let half = spanMHz(width: width) / 2
-        return (f - half, f + half)
+        return (middle - half, middle + half)
     }
 
     public static func overlaps(a: (channel: Int, width: Int, band: WiFiBand),

@@ -201,11 +201,10 @@ final class CSVExporterTests: XCTestCase {
         XCTAssertEqual(CSVExporter.escape("line1\rline2"), "\"line1\rline2\"")
     }
 
-    /// KNOWN LIBRARY LIMITATION (see report): `escape` looks for "\n" and "\r" as
-    /// `Character`s, but a CRLF pair is a single grapheme, so a value containing
-    /// "\r\n" slips through unquoted and would break the row.
-    func testEscapeDoesNotQuoteCRLFKnownLimitation() {
-        XCTAssertEqual(CSVExporter.escape("line1\r\nline2"), "line1\r\nline2")
+    /// A CRLF pair is one grapheme, so it must be detected via unicode scalars —
+    /// the previous implementation let such a value through unquoted.
+    func testEscapeQuotesCRLF() {
+        XCTAssertEqual(CSVExporter.escape("line1\r\nline2"), "\"line1\r\nline2\"")
     }
 
     func testHeaderMatchesFieldCountOfEveryRow() {

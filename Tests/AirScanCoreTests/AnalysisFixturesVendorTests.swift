@@ -20,8 +20,8 @@ final class ChannelAnalysisTests: XCTestCase {
         let scores = ChannelAnalysis.scores(for: [net], band: .band5)
 
         XCTAssertEqual(scores.count, ChannelAnalysis.primariesInBand(.band5).count)
-        // 160 MHz centred on 5180 spans 5100–5260 MHz: 36/40/44/48/52.
-        let expected = [36, 40, 44, 48, 52]
+        // A 160 MHz block on primary 36 spans 5170–5330 MHz: 36/40/44/48/52/56/60/64.
+        let expected = [36, 40, 44, 48, 52, 56, 60, 64]
         let covered = scores.filter { $0.networkCount > 0 }
         XCTAssertEqual(covered.map(\.channel), expected)
         for score in covered {
@@ -86,9 +86,9 @@ final class ChannelAnalysisTests: XCTestCase {
             makeNetwork(ssid: "Busy2", bssid: "AA:00:00:00:00:06", rssi: -50, channel: 100, width: 80, band: .band5),
         ]
         let rec = ChannelAnalysis.recommendation(for: networks, band: .band5)
-        // 36's 80 MHz span also touches 40/44 and 100's touches 104, so the
-        // lowest genuinely empty primary is 48.
-        XCTAssertEqual(rec?.channel, 48)
+        // An 80 MHz block on 36 covers 36/40/44/48 and the one on 100 covers
+        // 100/104/108/112, so the lowest genuinely empty primary is 52.
+        XCTAssertEqual(rec?.channel, 52)
         XCTAssertEqual(rec?.load, 0)
         XCTAssertEqual(rec?.networkCount, 0)
     }
@@ -127,8 +127,8 @@ final class ChannelAnalysisTests: XCTestCase {
         ]
         let bars = ChannelAnalysis.bars(for: networks, band: .band5)
         XCTAssertEqual(bars.map(\.ssid), ["Low", "High"])
-        XCTAssertEqual(bars[0].lowMHz, 5140)
-        XCTAssertEqual(bars[0].highMHz, 5220)
+        XCTAssertEqual(bars[0].lowMHz, 5170)
+        XCTAssertEqual(bars[0].highMHz, 5250)
         XCTAssertEqual(bars[0].band, .band5)
         XCTAssertEqual(bars[0].securityLabel, "WPA2 Personal")
     }

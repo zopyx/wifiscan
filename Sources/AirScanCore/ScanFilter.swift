@@ -101,13 +101,14 @@ public struct ScanFilter: Equatable, Sendable {
         return false
     }
 
-    /// Accepts "36", "5ghz", "6e", "2412" (a frequency in MHz) and "2.4".
+    /// Accepts "36", "5ghz", "6e", "2.4", "2412" (a frequency in MHz) and "5.0".
     private func channelMatches(_ network: WiFiNetwork, raw: String) -> Bool {
         let lower = raw.lowercased().replacingOccurrences(of: " ", with: "")
-        if lower.contains("ghz") || lower == "6e" {
+        if lower.contains("ghz") || lower == "6e" || lower.contains(".") {
             let digits = lower.replacingOccurrences(of: "ghz", with: "")
                 .replacingOccurrences(of: "e", with: "")
-            guard let bandValue = Double(digits.replacingOccurrences(of: ",", with: ".")) else { return false }
+                .replacingOccurrences(of: ",", with: ".")
+            guard let bandValue = Double(digits) else { return false }
             switch bandValue {
             case 2.4: return network.band == .band24
             case 5.0: return network.band == .band5
@@ -135,29 +136,39 @@ public struct ScanFilter: Equatable, Sendable {
     }
 
     public func comparator(_ a: WiFiNetwork, _ b: WiFiNetwork) -> Bool {
-        let result: Bool
+        // `less` is the natural order for the key (signal: strongest first,
+        // text keys: A→Z); the ascending flag mirrors it.
+        sortAscending ? less(b, a) : less(a, b)
+    }
+
+    /// Strict ascending order for the active key, with a deterministic tiebreak so
+    /// equal rows cannot compare true in both directions.
+    private func less(_ a: WiFiNetwork, _ b: WiFiNetwork) -> Bool {
         switch sortKey {
         case .signal:
-            if a.rssi == b.rssi { result = a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending }
-            else { result = a.rssi > b.rssi }
-            return sortAscending ? !result : result
+            // Natural order for signal strength is strongest first.
+            if a.rssi != b.rssi { return a.rssi > b.rssi }
         case .name:
-            result = a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending
+            break
         case .channel:
-            if a.band != b.band { result = a.band.sortIndex < b.band.sortIndex }
-            else if a.channel != b.channel { result = a.channel < b.channel }
-            else { result = a.rssi > b.rssi }
+            if a.band != b.band { return a.band.sortIndex < b.band.sortIndex }
+            if a.channel != b.channel { return a.channel < b.channel }
+            if a.rssi != b.rssi { return a.rssi > b.rssi }
         case .band:
-            if a.band != b.band { result = a.band.sortIndex < b.band.sortIndex }
-            else { result = a.rssi > b.rssi }
+            if a.band != b.band { return a.band.sortIndex < b.band.sortIndex }
+            if a.rssi != b.rssi { return a.rssi > b.rssi }
         case .security:
-            result = a.security.label.localizedStandardCompare(b.security.label) == .orderedAscending
+            let order = a.security.label.localizedStandardCompare(b.security.label)
+            if order != .orderedSame { return order == .orderedAscending }
         case .phy:
-            result = a.phy.localizedStandardCompare(b.phy) == .orderedAscending
+            let order = a.phy.localizedStandardCompare(b.phy)
+            if order != .orderedSame { return order == .orderedAscending }
         case .firstSeen:
-            result = a.seenAt < b.seenAt
+            if a.seenAt != b.seenAt { return a.seenAt < b.seenAt }
         }
-        return sortAscending ? !result : result
+        let order = a.displayName.localizedStandardCompare(b.displayName)
+        if order != .orderedSame { return order == .orderedAscending }
+        return a.id < b.id
     }
 }
 

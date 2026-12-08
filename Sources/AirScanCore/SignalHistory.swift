@@ -74,7 +74,8 @@ public struct SignalHistory: Codable, Sendable {
 
     public mutating func prune(keeping keys: Set<String>, maximum: Int = 400) {
         for key in records.keys where !keys.contains(key) {
-            // keep dormant networks for a while, just cap the total
+            // Dormant networks are kept so their history survives a later visit;
+            // only the overall cap below actually removes anything.
             _ = key
         }
         if records.count > maximum {

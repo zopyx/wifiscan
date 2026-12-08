@@ -38,9 +38,11 @@ public enum CSVExporter {
 
     /// RFC 4180 field escaping.
     public static func escape(_ value: String) -> String {
-        guard value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r") else {
-            return value
-        }
+        // `contains("\r")` misses CRLF: Swift treats "\r\n" as one Character.
+        let needsQuoting = value.contains(",")
+            || value.contains("\"")
+            || value.unicodeScalars.contains { $0 == "\n" || $0 == "\r" }
+        guard needsQuoting else { return value }
         return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 

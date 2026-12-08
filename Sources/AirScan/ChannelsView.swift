@@ -52,6 +52,11 @@ struct ChannelsView: View {
 
     private var bars: [ChannelBar] { ChannelAnalysis.bars(for: model.networks, band: band) }
 
+    private var windowText: String {
+        guard let window = ChannelAnalysis.frequencyWindow(for: band) else { return "" }
+        return String(format: "%.0f–%.0f MHz", window.lowerBound, window.upperBound)
+    }
+
     // MARK: Band picker
 
     private var bandPicker: some View {
@@ -91,7 +96,7 @@ struct ChannelsView: View {
                     Text("Channel occupancy")
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(Palette.text)
-                    Text("bar height = signal, bar width = channel width")
+                    Text("bar width = channel width · height = signal · \(windowText)")
                         .font(.system(size: 10, weight: .medium))
                         .foregroundStyle(Palette.textTertiary)
                     Spacer(minLength: 0)
@@ -122,10 +127,10 @@ struct ChannelsView: View {
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 286)
+                    .frame(height: 372)
                 } else {
                     ChannelChart(bars: bars, band: band)
-                        .frame(height: 286)
+                        .frame(height: 372)
                         .padding(.horizontal, 8)
                         .padding(.bottom, 6)
                 }
@@ -155,10 +160,10 @@ struct ChannelsView: View {
                             ZStack(alignment: .bottom) {
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill(Color.white.opacity(0.05))
-                                    .frame(height: 46)
+                                    .frame(height: 56)
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill(Palette.loadColor(score.load).opacity(0.85))
-                                    .frame(height: max(2, 46 * CGFloat(min(1, score.load))))
+                                    .frame(height: max(2, 56 * CGFloat(min(1, score.load))))
                             }
                             .frame(maxWidth: .infinity)
                             Text("\(score.channel)")
@@ -167,7 +172,7 @@ struct ChannelsView: View {
                         }
                     }
                 }
-                .frame(height: 66)
+                .frame(height: 76)
             }
         }
     }
@@ -306,7 +311,7 @@ struct ChannelChart: View {
 
     var body: some View {
         Canvas { context, size in
-            let insets = EdgeInsets(top: 16, leading: 30, bottom: 26, trailing: 10)
+            let insets = EdgeInsets(top: 16, leading: 30, bottom: 34, trailing: 10)
             let plotWidth = size.width - insets.leading - insets.trailing
             let plotHeight = size.height - insets.top - insets.bottom
             guard plotWidth > 10, plotHeight > 10 else { return }
@@ -350,7 +355,7 @@ struct ChannelChart: View {
                     let label = Text("\(channel)")
                         .font(.system(size: 8, weight: .semibold, design: .monospaced))
                         .foregroundColor(Color.white.opacity(0.38))
-                    context.draw(label, at: CGPoint(x: gx, y: size.height - 16), anchor: .center)
+                    context.draw(label, at: CGPoint(x: gx, y: size.height - 8), anchor: .center)
                     lastLabelX = gx
                 }
             }
@@ -407,16 +412,6 @@ struct ChannelChart: View {
             base.move(to: CGPoint(x: insets.leading, y: insets.top + plotHeight))
             base.addLine(to: CGPoint(x: size.width - insets.trailing, y: insets.top + plotHeight))
             context.stroke(base, with: .color(.white.opacity(0.12)), lineWidth: 1)
-
-            // Window edges in MHz
-            let lo = Text(String(format: "%.0f", window.lowerBound))
-                .font(.system(size: 7.5, weight: .medium, design: .monospaced))
-                .foregroundColor(Color.white.opacity(0.22))
-            context.draw(lo, at: CGPoint(x: insets.leading, y: size.height - 2), anchor: .bottomLeading)
-            let hi = Text(String(format: "%.0f MHz", window.upperBound))
-                .font(.system(size: 7.5, weight: .medium, design: .monospaced))
-                .foregroundColor(Color.white.opacity(0.22))
-            context.draw(hi, at: CGPoint(x: size.width - insets.trailing, y: size.height - 2), anchor: .bottomTrailing)
         }
     }
 
