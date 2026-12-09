@@ -88,6 +88,23 @@ The chosen identity matters beyond aesthetics — TCC keys an ad-hoc signature b
 its cdhash, so an ad-hoc build looks like a *new* app after every rebuild and the
 grant (and the SSID visibility) goes with it. A certificate keeps the grant.
 
+## Help
+
+The app has a real Help menu — ⌘? opens the Help window, and every topic is also a
+menu item, so a reviewer or a user lands straight on the page they need: getting
+started, reading the network list, filtering, the channel view, the inspector,
+exporting, shortcuts, permissions and troubleshooting.
+
+The same text ships in [docs/help.md](docs/help.md). It is generated from
+`AirScanCore.HelpContent` — the very model the Help window renders — so the
+repository and the app cannot drift apart:
+
+```sh
+swift run AirScan --help-markdown docs/help.md
+```
+
+CI re-generates the file and fails if the committed copy is stale.
+
 ## Signing and notarization
 
 The build is **signed but not notarized**. A local build carries no quarantine

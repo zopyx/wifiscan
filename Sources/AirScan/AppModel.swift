@@ -637,7 +637,7 @@ enum AppInfo {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
     }
 
-    static var name: String { "AirScan" }
+    static var name: String { "Wifi AirScan" }
 
     /// Stamped by scripts/build-app.sh; absent in `swift run` builds.
     static var buildCommit: String? {

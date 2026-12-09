@@ -44,6 +44,14 @@ jobs:
           for script in scripts/*.sh; do bash -n "$script"; done
           echo "release tooling parses"
 
+      - name: Docs are current
+        run: |
+          ./.build/debug/AirScan --help-markdown docs/help.md
+          git diff --exit-code docs/help.md || {
+            echo "docs/help.md is stale — commit the regenerated file"
+            exit 1
+          }
+
       - name: Release build and app bundle
         run: ./scripts/build-app.sh release
 

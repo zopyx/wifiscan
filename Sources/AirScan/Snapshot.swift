@@ -98,6 +98,10 @@ enum Snapshot {
         // 7 — about panel
         render(AboutView(), name: "07-about.png", size: CGSize(width: 580, height: 660), to: dir)
 
+        // 07b — Help window, first topic
+        render(HelpView(router: HelpRouter()),
+               name: "07b-help.png", size: CGSize(width: 940, height: 640), to: dir)
+
         // 8 — inspector close-up
         let inspector = demoModel()
         render(

@@ -5,6 +5,7 @@ import AirScanCore
 @main
 struct AirScanApp: App {
     @State private var model = AppModel()
+    @State private var help = HelpRouter()
 
     init() {
         // AirScan is a single-window utility: without this AppKit adds
@@ -30,9 +31,15 @@ struct AirScanApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1280, height: 840)
-        .commands { AppCommands(model: model) }
+        .commands { AppCommands(model: model, help: help) }
 
-        Window("About AirScan", id: "about") {
+        Window("Wifi AirScan Help", id: "help") {
+            HelpView(router: help)
+        }
+        .defaultSize(width: 940, height: 640)
+        .windowStyle(.hiddenTitleBar)
+
+        Window("About \(AppInfo.name)", id: "about") {
             AboutView()
         }
         .windowResizability(.contentSize)
@@ -44,6 +51,17 @@ struct AirScanApp: App {
 private enum SnapshotHook {
     static func runIfRequested() {
         MainActor.assumeIsolated {
+            if let index = CommandLine.arguments.firstIndex(of: "--help-markdown"),
+               index + 1 < CommandLine.arguments.count {
+                let path = CommandLine.arguments[index + 1]
+                do {
+                    try HelpContent.markdown().write(toFile: path, atomically: true, encoding: .utf8)
+                    print("help: wrote \(path) (\(HelpContent.topics.count) topics)")
+                } catch {
+                    print("help: failed — \(error)")
+                }
+                exit(0)
+            }
             if let dir = Snapshot.directory {
                 if CommandLine.arguments.contains("--appstore") {
                     Snapshot.renderAppStoreShots(into: dir)
@@ -63,9 +81,34 @@ private enum SnapshotHook {
 
 struct AppCommands: Commands {
     var model: AppModel
+    var help: HelpRouter
     @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
+        CommandGroup(replacing: .help) {
+            Button("Wifi AirScan Help") {
+                help.open(HelpContent.topics.first?.id ?? "getting-started")
+                openWindow(id: "help")
+            }
+            .keyboardShortcut("?", modifiers: .command)
+
+            Divider()
+
+            ForEach(HelpContent.topics) { topic in
+                Button(topic.title) {
+                    help.open(topic.id)
+                    openWindow(id: "help")
+                }
+            }
+
+            Divider()
+
+            Button("Report a Problem…") {
+                if let url = URL(string: "https://github.com/zopyx/wifiscan/issues") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        }
         CommandGroup(replacing: .appInfo) {
             Button("About \(AppInfo.name)") { openWindow(id: "about") }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
