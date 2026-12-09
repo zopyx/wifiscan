@@ -64,6 +64,23 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# Build stamp: which commit and when, so About can identify a shipped binary.
+BUILD_COMMIT="$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+BUILD_BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '')"
+BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+BUILD_DIRTY="false"
+[[ -n "$(git status --porcelain 2>/dev/null || true)" ]] && BUILD_DIRTY="true"
+INFOPLIST="$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :AirScanBuildCommit string $BUILD_COMMIT" "$INFOPLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :AirScanBuildCommit $BUILD_COMMIT" "$INFOPLIST"
+/usr/libexec/PlistBuddy -c "Add :AirScanBuildBranch string $BUILD_BRANCH" "$INFOPLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :AirScanBuildBranch $BUILD_BRANCH" "$INFOPLIST"
+/usr/libexec/PlistBuddy -c "Add :AirScanBuildDate string $BUILD_DATE" "$INFOPLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :AirScanBuildDate $BUILD_DATE" "$INFOPLIST"
+/usr/libexec/PlistBuddy -c "Add :AirScanBuildDirty bool $BUILD_DIRTY" "$INFOPLIST" 2>/dev/null \
+  || /usr/libexec/PlistBuddy -c "Set :AirScanBuildDirty $BUILD_DIRTY" "$INFOPLIST"
+echo "▸ build stamp: $BUILD_COMMIT ${BUILD_BRANCH:-detached} $BUILD_DATE dirty=$BUILD_DIRTY"
+
 if [[ "$APPSTORE" == "1" ]]; then
   # Mac App Store builds must also carry the identifiers from the profile;
   # codesign does not add them, Xcode does.

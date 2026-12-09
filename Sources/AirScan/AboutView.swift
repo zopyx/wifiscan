@@ -101,6 +101,11 @@ struct AboutView: View {
                 .foregroundStyle(Palette.textTertiary)
                 .padding(.top, 3)
 
+            Text(AppInfo.buildStamp)
+                .font(.mono(9.5, .regular))
+                .foregroundStyle(Palette.textTertiary.opacity(0.9))
+                .padding(.top, 1)
+
             Text("A native Wi-Fi scanner for macOS")
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(Palette.textSecondary)
@@ -255,7 +260,9 @@ struct AboutView: View {
     }
 
     private var legal: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 4) {
+            links
+
             Text("Independent utility by Andreas Jung · zopyx. Not affiliated with Apple Inc., WiFi Scan Lite or any other product.")
                 .font(.system(size: 9.5))
                 .foregroundStyle(Palette.textTertiary)
@@ -267,6 +274,31 @@ struct AboutView: View {
                 .foregroundStyle(Palette.textTertiary.opacity(0.85))
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private var links: some View {
+        HStack(spacing: 8) {
+            linkChip("andreas-jung.com", "https://andreas-jung.com", symbol: "person.crop.circle")
+            Text("·")
+                .font(.mono(9.5, .regular))
+                .foregroundStyle(Palette.textTertiary.opacity(0.6))
+            linkChip("github.com/zopyx/wifiscan", "https://github.com/zopyx/wifiscan",
+                     symbol: "chevron.left.forwardslash.chevron.right")
+        }
+    }
+
+    private func linkChip(_ title: String, _ url: String, symbol: String) -> some View {
+        Link(destination: URL(string: url)!) {
+            HStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 8.5, weight: .semibold))
+                Text(title)
+                    .font(.mono(9.5, .medium))
+            }
+            .foregroundStyle(Palette.cyan.opacity(0.9))
+        }
+        .buttonStyle(.plain)
+        .help(url)
     }
 
     // MARK: - Buttons

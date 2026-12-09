@@ -639,6 +639,43 @@ enum AppInfo {
 
     static var name: String { "AirScan" }
 
+    /// Stamped by scripts/build-app.sh; absent in `swift run` builds.
+    static var buildCommit: String? {
+        Bundle.main.object(forInfoDictionaryKey: "AirScanBuildCommit") as? String
+    }
+
+    static var buildBranch: String? {
+        Bundle.main.object(forInfoDictionaryKey: "AirScanBuildBranch") as? String
+    }
+
+    static var buildDate: Date? {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "AirScanBuildDate") as? String
+        else { return nil }
+        return ISO8601DateFormatter().date(from: raw)
+    }
+
+    static var buildDirty: Bool {
+        (Bundle.main.object(forInfoDictionaryKey: "AirScanBuildDirty") as? Bool) ?? false
+    }
+
+    /// "9 Dec 2026, 07:12 · e0a8531 · main" — or "development build".
+    static var buildStamp: String {
+        guard let commit = buildCommit else { return "development build" }
+        var parts: [String] = []
+        if let date = buildDate {
+            let formatter = DateFormatter()
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+            parts.append("built " + formatter.string(from: date))
+        }
+        parts.append(commit)
+        if buildDirty { parts.append("uncommitted") }
+        if let branch = buildBranch, !branch.isEmpty, branch != "HEAD" {
+            parts.append(branch)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     static var copyright: String { "© 2026 Andreas Jung · zopyx" }
 
     static var coreWLANVersion: String {
