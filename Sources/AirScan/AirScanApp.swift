@@ -17,7 +17,13 @@ struct AirScanApp: App {
     var body: some Scene {
         WindowGroup {
             RootView(model: model)
-                .task { await model.bootstrap() }
+                .task {
+                    await model.bootstrap()
+                    let arguments = CommandLine.arguments
+                    if arguments.contains("--demo-flow") || arguments.contains("demo-flow") {
+                        await runDemoFlow(model: model)
+                    }
+                }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
                     model.persistNow()
                 }

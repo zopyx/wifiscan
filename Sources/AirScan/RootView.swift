@@ -26,6 +26,9 @@ struct RootView: View {
         }
         .frame(minWidth: 1020, minHeight: 640)
         .preferredColorScheme(.dark)
+        .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in
+            openAbout()
+        }
     }
 
     private var content: some View {
