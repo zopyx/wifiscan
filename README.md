@@ -59,7 +59,7 @@ swift build -c release          # or: swift build
 open build/AirScan.app
 ```
 
-`scripts/make-dmg.sh` wraps the bundle into `build/AirScan-1.0.0.dmg`.
+`scripts/make-dmg.sh` wraps the bundle into `build/AirScan-1.0.1.dmg`.
 
 Tests and UI renders:
 

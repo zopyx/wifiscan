@@ -6,11 +6,11 @@
 # from ASC_API_KEY_ID / ASC_API_ISSUER_ID (direnv) and
 # ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8.
 #
-# Usage: ./scripts/upload-to-asc.sh [build/AirScan-1.0.0.pkg]
+# Usage: ./scripts/upload-to-asc.sh [build/AirScan-1.0.1.pkg]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PKG="${1:-build/AirScan-1.0.0.pkg}"
+PKG="${1:-build/AirScan-1.0.1.pkg}"
 [[ -f "$PKG" ]] || { echo "✗ $PKG not found — run ./scripts/build-app.sh --mas first"; exit 1; }
 
 KEY_ID="${ASC_API_KEY_ID:-}"

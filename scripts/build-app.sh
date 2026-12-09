@@ -3,12 +3,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# A restrictive umask makes codesign's CodeResources and productbuild's Payload
+# directory unreadable for non-root users, which App Store Connect rejects with
+# "files that are only readable by the root user".
+umask 022
+
 APP_NAME="AirScan"
 DISPLAY_NAME="Wifi AirScan"
 BUNDLE_ID="de.zopyx.airscan"
 TEAM_ID="4PC9Z56E47"
-VERSION="1.0.0"
-BUILD="1"
+source scripts/version.sh
+VERSION="$APP_VERSION"
+BUILD="$APP_BUILD"
 
 CONFIG="${1:-release}"
 APPSTORE=0
@@ -99,6 +105,13 @@ if [[ "$APPSTORE" == "1" ]] && [[ -f "build/$APP_NAME.provisionprofile" ]]; then
   echo "▸ embedded provisioning profile: build/$APP_NAME.provisionprofile"
 fi
 
+# Everything the bundle contains is now in place: normalise permissions before
+# signing. App Store validation rejects bundles with files that are not
+# world-readable ("only readable by root"), which a umask of 077 produces, and
+# stale extended attributes have caused the same class of failure.
+chmod -R a+rX "$APP"
+xattr -cr "$APP"
+
 if [[ "$APPSTORE" == "1" ]]; then
   DIST_IDENTITY="${CODESIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null \
     | awk '/"Apple Distribution:|"3rd Party Mac Developer Application:/{print $2; exit}')}"
@@ -117,6 +130,10 @@ if [[ "$APPSTORE" == "1" ]]; then
   codesign --verify --verbose=1 "$APP" 2>&1 | sed 's/^/  /'
   echo "▸ entitlements in use:"
   codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -p - 2>/dev/null | sed 's/^/  /'
+
+  # codesign has just written CodeResources; make sure nothing in the bundle is
+  # private before it is packaged.
+  chmod -R a+rX "$APP"
 
   INSTALLER_IDENTITY="$(security find-identity -v -p basic 2>/dev/null \
     | awk '/"3rd Party Mac Developer Installer:|"Mac Installer Distribution:/{print $2; exit}')"

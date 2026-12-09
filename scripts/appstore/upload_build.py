@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Upload the App Store package and wait until the build shows up in ASC.
 
-Usage: ./scripts/appstore/upload_build.py [build/AirScan-1.0.0.pkg]
+Usage: ./scripts/appstore/upload_build.py [build/AirScan-1.0.1.pkg]
 """
 import glob
 import os

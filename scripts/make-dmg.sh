@@ -4,7 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 APP_NAME="AirScan"
-VERSION="1.0.0"
+source scripts/version.sh
+VERSION="$APP_VERSION"
 APP="build/$APP_NAME.app"
 
 [[ -d "$APP" ]] || ./scripts/build-app.sh release
