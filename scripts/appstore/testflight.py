@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 GROUP_NAME = "Internal Testers"
-WHAT_TO_TEST = """Wifi AirScan 1.0 — please look at:
+WHAT_TO_TEST = """Wifi AirScan 1.0.1 — please look at:
 
 • The network list: does it fill within a few seconds, and are names visible after granting Location access?
 • Filters: band chips, the frequency window in MHz, the Hidden chip.
