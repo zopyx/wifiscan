@@ -14,6 +14,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 COPY_FIELDS = ("description", "keywords", "promotionalText", "supportUrl", "marketingUrl")
+RELEASED_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION",
+                   "PENDING_DEVELOPER_RELEASE", "PENDING_APPLE_RELEASE", "IN_REVIEW",
+                   "WAITING_FOR_REVIEW", "PROCESSING_FOR_APP_STORE", "READY_FOR_REVIEW")
 
 WHATS_NEW = {
     "en-GB": """First release of Wifi AirScan, a native Wi-Fi survey tool for macOS.
@@ -79,6 +82,11 @@ def main() -> int:
         print("! no earlier localizations to copy — fill the listing by hand")
         return 0
 
+    first_release = not any(v["attributes"]["appStoreState"] in RELEASED_STATES
+                            for v in versions if v["id"] != version["id"])
+    if first_release:
+        print("first release: App Store has no What's New field yet — skipped")
+
     source_version, source_locs = source
     print(f"copying from {source_version['attributes']['versionString']}")
 
@@ -88,8 +96,11 @@ def main() -> int:
     for loc in source_locs:
         locale = loc["attributes"]["locale"]
         payload = {k: loc["attributes"].get(k) for k in COPY_FIELDS if loc["attributes"].get(k)}
+        # Apple has no "What's New" on an app's first version: the field is hidden
+        # in App Store Connect and PATCH answers 409 STATE_ERROR. It becomes
+        # required from the second version onwards.
         whats_new = WHATS_NEW.get(locale)
-        if whats_new:
+        if whats_new and not first_release:
             payload["whatsNew"] = whats_new
 
         target = by_locale.get(locale)
