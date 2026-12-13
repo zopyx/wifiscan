@@ -96,7 +96,7 @@ enum Snapshot {
         }
 
         // 7 — about panel
-        render(AboutView(), name: "07-about.png", size: CGSize(width: 580, height: 660), to: dir)
+        render(AboutView(), name: "07-about.png", size: AboutView.panelSize, to: dir)
 
         // 07b — Help window, first topic
         render(HelpView(router: HelpRouter()),

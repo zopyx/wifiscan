@@ -3,10 +3,14 @@ import AppKit
 import AirScanCore
 import CoreWLAN
 
-/// The About panel. Rendered standalone at 580×660 by the snapshot tool, and
+/// The About panel. Rendered standalone at `panelSize` by the snapshot tool, and
 /// hosted in `Window("About AirScan", id: "about")` with `.contentSize`
 /// resizability, so the frame is explicit and the background is opaque.
 struct AboutView: View {
+    /// One definition for the view and the snapshot harness: the footer buttons
+    /// were clipped when this lived in two places and only one of them was raised.
+    static let panelSize = CGSize(width: 580, height: 732)
+
     @State private var copied = false
 
     /// 92 pt at 2× — drawn from the bundle when the app was built with an
@@ -45,7 +49,7 @@ struct AboutView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 18)
         }
-        .frame(width: 580, height: 660)
+        .frame(width: Self.panelSize.width, height: Self.panelSize.height)
         .background(AppBackground())
         .environment(\.colorScheme, .dark)
     }
