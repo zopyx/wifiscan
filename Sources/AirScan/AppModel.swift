@@ -8,6 +8,7 @@ import AirScanCore
 enum AppSection: String, CaseIterable, Identifiable {
     case networks
     case channels
+    case speedTest
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .networks: return "Networks"
         case .channels: return "Channels"
+        case .speedTest: return "Speed test"
         }
     }
 
@@ -22,6 +24,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .networks: return "antenna.radiowaves.left.and.right"
         case .channels: return "chart.bar.xaxis"
+        case .speedTest: return "speedometer"
         }
     }
 
@@ -29,6 +32,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .networks: return "Live scan of every access point in range"
         case .channels: return "Channel load and the quietest frequencies"
+        case .speedTest: return "Measure the line against a public server"
         }
     }
 }
@@ -212,10 +216,11 @@ final class AppModel {
     var channelsBand: WiFiBand = .band5
     /// Optional: draw the channel analysis below the list on the Networks page.
     var showChannelsPanel = false
-    /// Sheet flag for the speed test; the panel owns its own run state.
-    var showSpeedTest = false
     /// Hides the "demo data" chrome for App Store screenshots only.
     var appStorePresentation = false
+    /// Snapshot seam: a fixed speed test result, so the render needs no network.
+    var speedTestPreview: SpeedTestResult?
+    var speedTestPreviewSamples: [SpeedSample] = []
 
     private var scanner: WiFiScanning
     private let permission = LocationPermission()
@@ -311,9 +316,8 @@ final class AppModel {
         }
         await scan()
         if autoRefresh != .off { startAutoRefresh(autoRefresh) }
-        // `--speedtest-panel` opens straight into the measurement panel; it is how
-        // the panel gets exercised on a real line without hunting for the menu.
-        if CommandLine.arguments.contains("--speedtest-panel") { showSpeedTest = true }
+        // `--speedtest-panel` opens straight into the measurement page.
+        if CommandLine.arguments.contains("--speedtest-panel") { section = .speedTest }
     }
 
     func requestLocationAccess() {

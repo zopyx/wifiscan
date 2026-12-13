@@ -138,9 +138,13 @@ enum Snapshot {
             render(RootView(model: windowModel), name: "12-live-uni1.png", size: windowSize, to: dir)
         }
 
-        // 13 — speed test panel, fixed numbers so the render needs no network
-        render(SpeedTestView(preview: .sample), name: "13-speedtest.png",
-               size: CGSize(width: 520, height: 272), to: dir)
+        // 13 — speed test page inside the shell, so the sidebar entry is part of
+        // the evidence; fixed numbers and a fixed reading curve, no network
+        let speed = demoModel()
+        speed.section = .speedTest
+        speed.speedTestPreview = .sample
+        speed.speedTestPreviewSamples = SpeedTestResult.sampleCurve
+        render(RootView(model: speed), name: "13-speedtest.png", size: windowSize, to: dir)
 
         print("snapshots written to \(dir.path)")
     }

@@ -142,15 +142,15 @@ public enum HelpContent {
         summary: "Measure download, upload and latency against Cloudflare's public endpoints.",
         sections: [
             HelpSection(heading: "What it measures", paragraphs: [
-                "Shift-Command-T opens the panel. Starting it fetches 25 MB from speed.cloudflare.com, posts 10 MB back and times four empty requests for the latency figure. Percentages are payload rates in Mbps; latency is the fastest of the four probes, in milliseconds.",
-                "Cloudflare answers from whichever edge is nearest to you, so the result is your line and the way to that edge — not a promise about any other server."
+                "Speed test in the sidebar (Shift-Command-T) runs each direction for a span you choose — 8, 15 or 30 seconds — so the line settles and the reading stops climbing. Percentages are payload rates in Mbps; latency is the fastest of five probes, in milliseconds.",
+                "The tachometer shows the live rate while a phase runs, the amber tick marks the peak, and the sparkline below keeps the last 80 readings."
             ]),
             HelpSection(heading: "What leaves your Mac", paragraphs: [
                 "Only the test traffic itself. There is no account, no identifier and no upload of the result: the last measurement stays in memory and disappears when the app quits.",
-                "Cloudflare sees your IP address and the amount of data, exactly as it would for any web request. Nothing else is sent, and no other part of AirScan opens a network connection."
+                "The server sees your IP address and the amount of data, exactly as it would for any web request. Nothing else is sent, and no other part of AirScan opens a network connection."
             ]),
             HelpSection(heading: "Reading the numbers", paragraphs: [
-                "A Wi-Fi link reported at 1200 Mbps that measures 300 Mbps is behaving normally — the radio rate is the ceiling, not the throughput. A result that climbs on a second run usually means the first run competed with something else on the line.",
+                "A Wi-Fi link reported at 1200 Mbps that measures 300 Mbps is behaving normally — the radio rate is the ceiling, not the throughput. A result that climbs on a second run usually means the first run competed with something else on the line. Pick a different server in the header to tell a slow line from a slow route.",
                 "Low download with normal upload points at congestion on the far side; low figures in both directions with a good signal points at the access point or the uplink behind it."
             ])
         ])
@@ -199,6 +199,7 @@ public enum HelpContent {
                 "Command-I — show or hide the inspector",
                 "Shift-Command-K — show or hide the channel panel",
                 "Shift-Command-C — copy the visible table",
+                "Shift-Command-T — open the speed test",
                 "Command-? — open this help"
             ]),
             HelpSection(heading: "Windows", paragraphs: [

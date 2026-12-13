@@ -29,10 +29,6 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in
             openAbout()
         }
-        .sheet(isPresented: Binding(get: { model.showSpeedTest },
-                                    set: { model.showSpeedTest = $0 })) {
-            SpeedTestView()
-        }
     }
 
     private var content: some View {
@@ -43,6 +39,9 @@ struct RootView: View {
                     NetworksView(model: model)
                 case .channels:
                     ChannelsView(model: model)
+                case .speedTest:
+                    SpeedTestView(preview: model.speedTestPreview,
+                                  previewSamples: model.speedTestPreviewSamples)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

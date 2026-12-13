@@ -76,14 +76,29 @@ private enum SnapshotHook {
             if CommandLine.arguments.contains("--speedtest") {
                 // Headless measurement, for verifying the endpoints and the transport
                 // without a click: prints the same numbers the panel would show.
+                let arguments = CommandLine.arguments
+                let serverID = arguments.firstIndex(of: "--server").flatMap { index in
+                    index + 1 < arguments.count ? arguments[index + 1] : nil
+                }
+                let seconds = arguments.firstIndex(of: "--seconds").flatMap { index -> Double? in
+                    guard index + 1 < arguments.count else { return nil }
+                    return Double(arguments[index + 1])
+                }
+                var plan = SpeedTestPlan(backend: SpeedTestBackend.backend(id: serverID ?? "") ?? .cloudflare)
+                if let seconds {
+                    plan.downloadSeconds = seconds
+                    plan.uploadSeconds = max(6, seconds * 0.7)
+                }
+
                 let semaphore = DispatchSemaphore(value: 0)
                 Task.detached {
                     do {
-                        let result = try await SpeedTestRunner(transport: URLSessionTransport()).run()
+                        let result = try await SpeedTestRunner(transport: URLSessionTransport(), plan: plan).run()
                         let down = String(format: "%.1f", result.downloadMbps)
                         let up = String(format: "%.1f", result.uploadMbps)
                         let ping = String(format: "%.1f", result.latencyMs)
-                        print("speedtest: \(result.server.name) · \(down) Mbps down · \(up) Mbps up · \(ping) ms")
+                        let peak = String(format: "%.1f", result.downloadPeakMbps)
+                        print("speedtest: \(result.server.display) · \(down) Mbps down (peak \(peak)) · \(up) Mbps up · \(ping) ms · \(result.downloadBytes / 1_000_000) MB down")
                     } catch {
                         print("speedtest: failed — \(error)")
                     }
@@ -144,7 +159,7 @@ struct AppCommands: Commands {
             .keyboardShortcut("i", modifiers: .command)
             Button("Copy Network Table") { model.copySummary() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
-            Button("Run Speed Test…") { model.showSpeedTest = true }
+            Button("Speed Test") { model.section = .speedTest }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
             Button(model.showChannelsPanel ? "Hide Channel Panel" : "Show Channel Panel") {
                 model.setShowChannelsPanel(!model.showChannelsPanel)
