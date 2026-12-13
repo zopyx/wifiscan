@@ -520,15 +520,15 @@ enum PickerKind: String, Hashable {
 
 /// Needle, arc and tick marks drawn with `Path` so it rasterises in `ImageRenderer`
 /// (AppKit-backed gauges come out as blank blocks in the snapshot harness).
+///
+/// The drawing is split into small functions on purpose: one long `Canvas` closure
+/// inside a `ZStack` inside a `body` blows the type checker's budget on CI.
 struct TachoGauge: View {
     var value: Double
     var peak: Double
     var scale: Double
     var label: String
     var phase: SpeedTestPhase
-
-    private let startAngle: Double = 135
-    private let sweep: Double = 270
 
     private var fraction: Double {
         guard scale > 0 else { return 0 }
@@ -542,120 +542,136 @@ struct TachoGauge: View {
     var body: some View {
         ZStack {
             Canvas { context, size in
-                let side = min(size.width, size.height * 1.22)
-                let centre = CGPoint(x: size.width / 2, y: size.height * 0.55)
-                let radius = side * 0.40
-                let width = side * 0.052
-
-                // Track
-                var track = Path()
-                track.addArc(center: centre, radius: radius,
-                             startAngle: .degrees(startAngle),
-                             endAngle: .degrees(startAngle + sweep), clockwise: false)
-                context.stroke(track,
-                               with: .color(.white.opacity(0.075)),
-                               style: StrokeStyle(lineWidth: width, lineCap: .round))
-
-                // Filled portion, cyan → mint, rose past 85 %
-                if fraction > 0.001 {
-                    var filled = Path()
-                    filled.addArc(center: centre, radius: radius,
-                                  startAngle: .degrees(startAngle),
-                                  endAngle: .degrees(startAngle + sweep * fraction), clockwise: false)
-                    let end = CGPoint(x: centre.x + radius * cos((startAngle + sweep * fraction) * .pi / 180),
-                                      y: centre.y + radius * sin((startAngle + sweep * fraction) * .pi / 180))
-                    let start = CGPoint(x: centre.x + radius * cos(startAngle * .pi / 180),
-                                        y: centre.y + radius * sin(startAngle * .pi / 180))
-                    context.stroke(filled,
-                                   with: .linearGradient(Gradient(colors: [Palette.cyan, Palette.mint]),
-                                                         startPoint: start, endPoint: end),
-                                   style: StrokeStyle(lineWidth: width, lineCap: .round))
-                }
-
-                // Ticks: 11 marks, labels outside the arc so the track never covers them
-                for index in 0...10 {
-                    let angle = startAngle + sweep * Double(index) / 10
-                    let radians = angle * .pi / 180
-                    let major = index % 2 == 0
-                    let outerRadius = radius - width * 1.15
-                    let innerRadius = outerRadius - width * (major ? 0.95 : 0.55)
-                    var tick = Path()
-                    tick.move(to: CGPoint(x: centre.x + outerRadius * cos(radians),
-                                          y: centre.y + outerRadius * sin(radians)))
-                    tick.addLine(to: CGPoint(x: centre.x + innerRadius * cos(radians),
-                                             y: centre.y + innerRadius * sin(radians)))
-                    context.stroke(tick,
-                                   with: .color(.white.opacity(major ? 0.42 : 0.18)),
-                                   style: StrokeStyle(lineWidth: major ? 1.7 : 1, lineCap: .round))
-
-                    if index % 5 == 0 {
-                        let text = Text(scaleLabel(scale * Double(index) / 10))
-                            .font(.mono(9, .semibold))
-                            .foregroundColor(.white.opacity(0.5))
-                        let labelRadius = radius + width * 1.05
-                        context.draw(text,
-                                     at: CGPoint(x: centre.x + labelRadius * cos(radians),
-                                                 y: centre.y + labelRadius * sin(radians)),
-                                     anchor: .center)
-                    }
-                }
-
-                // Peak marker
-                if peakFraction > 0.01 {
-                    let angle = startAngle + sweep * peakFraction
-                    let radians = angle * .pi / 180
-                    var marker = Path()
-                    marker.move(to: CGPoint(x: centre.x + (radius + width * 0.55) * cos(radians),
-                                            y: centre.y + (radius + width * 0.55) * sin(radians)))
-                    marker.addLine(to: CGPoint(x: centre.x + (radius + width * 1.45) * cos(radians),
-                                               y: centre.y + (radius + width * 1.45) * sin(radians)))
-                    context.stroke(marker,
-                                   with: .color(Palette.amber),
-                                   style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                }
-
-                // Needle
-                let radians = (startAngle + sweep * fraction) * .pi / 180
-                var needle = Path()
-                needle.move(to: CGPoint(x: centre.x + radius * 0.10 * cos(radians + .pi),
-                                        y: centre.y + radius * 0.10 * sin(radians + .pi)))
-                needle.addLine(to: CGPoint(x: centre.x + radius * 0.93 * cos(radians),
-                                           y: centre.y + radius * 0.93 * sin(radians)))
-                context.stroke(needle,
-                               with: .color(.white.opacity(0.92)),
-                               style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-
-                context.fill(Path(ellipseIn: CGRect(x: centre.x - 5.5, y: centre.y - 5.5, width: 11, height: 11)),
-                             with: .color(.white.opacity(0.92)))
-                context.fill(Path(ellipseIn: CGRect(x: centre.x - 2.5, y: centre.y - 2.5, width: 5, height: 5)),
-                             with: .color(Palette.ink))
+                draw(context: context, size: size)
             }
-
-            VStack(spacing: 3) {
-                Text(label.uppercased())
-                    .font(.mono(8.5, .semibold))
-                    .kerning(0.8)
-                    .foregroundStyle(Palette.textTertiary)
-                Text(displayValue)
-                    .font(.display(38, .bold))
-                    .foregroundStyle(Palette.text)
-                    .contentTransition(.numericText())
-                    .monospacedDigit()
-                Text("Mbps")
-                    .font(.mono(9, .medium))
-                    .foregroundStyle(Palette.textTertiary)
-            }
-            .offset(y: 6)
+            readout
         }
+    }
+
+    private var readout: some View {
+        VStack(spacing: 3) {
+            Text(label.uppercased())
+                .font(.mono(8.5, .semibold))
+                .kerning(0.8)
+                .foregroundStyle(Palette.textTertiary)
+            Text(displayValue)
+                .font(.display(38, .bold))
+                .foregroundStyle(Palette.text)
+                .monospacedDigit()
+            Text("Mbps")
+                .font(.mono(9, .medium))
+                .foregroundStyle(Palette.textTertiary)
+        }
+        .offset(y: 6)
+    }
+
+    // MARK: Drawing
+
+    private let startAngle: Double = 135
+    private let sweep: Double = 270
+
+    private func draw(context: GraphicsContext, size: CGSize) {
+        let side: CGFloat = min(size.width, size.height * 1.22)
+        let centre = CGPoint(x: size.width / 2, y: size.height * 0.55)
+        let radius: CGFloat = side * 0.40
+        let thickness: CGFloat = side * 0.052
+
+        drawTrack(context: context, centre: centre, radius: radius, thickness: thickness)
+        drawFill(context: context, centre: centre, radius: radius, thickness: thickness)
+        drawTicks(context: context, centre: centre, radius: radius, thickness: thickness)
+        drawPeak(context: context, centre: centre, radius: radius, thickness: thickness)
+        drawNeedle(context: context, centre: centre, radius: radius)
+    }
+
+    private func drawTrack(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
+        var track = Path()
+        track.addArc(center: centre,
+                     radius: radius,
+                     startAngle: .degrees(startAngle),
+                     endAngle: .degrees(startAngle + sweep),
+                     clockwise: false)
+        let style = StrokeStyle(lineWidth: thickness, lineCap: .round)
+        context.stroke(track, with: .color(.white.opacity(0.075)), style: style)
+    }
+
+    private func drawFill(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
+        guard fraction > 0.001 else { return }
+        let endAngle = startAngle + sweep * fraction
+        var filled = Path()
+        filled.addArc(center: centre,
+                      radius: radius,
+                      startAngle: .degrees(startAngle),
+                      endAngle: .degrees(endAngle),
+                      clockwise: false)
+
+        let start = point(centre: centre, radius: radius, degrees: startAngle)
+        let end = point(centre: centre, radius: radius, degrees: endAngle)
+        let shading = Gradient(colors: [Palette.cyan, Palette.mint])
+        let style = StrokeStyle(lineWidth: thickness, lineCap: .round)
+        context.stroke(filled,
+                       with: .linearGradient(shading, startPoint: start, endPoint: end),
+                       style: style)
+    }
+
+    private func drawTicks(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
+        for index in 0...10 {
+            let degrees = startAngle + sweep * Double(index) / 10
+            let major = index % 2 == 0
+            let outer = radius - thickness * 1.15
+            let inner = outer - thickness * (major ? 0.95 : 0.55)
+
+            var tick = Path()
+            tick.move(to: point(centre: centre, radius: outer, degrees: degrees))
+            tick.addLine(to: point(centre: centre, radius: inner, degrees: degrees))
+            let style = StrokeStyle(lineWidth: major ? 1.7 : 1, lineCap: .round)
+            context.stroke(tick, with: .color(.white.opacity(major ? 0.42 : 0.18)), style: style)
+
+            if index % 5 == 0 {
+                let text = Text(scaleLabel(scale * Double(index) / 10))
+                    .font(.mono(9, .semibold))
+                    .foregroundColor(.white.opacity(0.5))
+                let labelPoint = point(centre: centre, radius: radius + thickness * 1.05, degrees: degrees)
+                context.draw(text, at: labelPoint, anchor: .center)
+            }
+        }
+    }
+
+    private func drawPeak(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
+        guard peakFraction > 0.01 else { return }
+        let degrees = startAngle + sweep * peakFraction
+        var marker = Path()
+        marker.move(to: point(centre: centre, radius: radius + thickness * 0.55, degrees: degrees))
+        marker.addLine(to: point(centre: centre, radius: radius + thickness * 1.45, degrees: degrees))
+        let style = StrokeStyle(lineWidth: 2, lineCap: .round)
+        context.stroke(marker, with: .color(Palette.amber), style: style)
+    }
+
+    private func drawNeedle(context: GraphicsContext, centre: CGPoint, radius: CGFloat) {
+        let degrees = startAngle + sweep * fraction
+        var needle = Path()
+        needle.move(to: point(centre: centre, radius: -radius * 0.10, degrees: degrees))
+        needle.addLine(to: point(centre: centre, radius: radius * 0.93, degrees: degrees))
+        let style = StrokeStyle(lineWidth: 2.4, lineCap: .round)
+        context.stroke(needle, with: .color(.white.opacity(0.92)), style: style)
+
+        let hub = CGRect(x: centre.x - 5.5, y: centre.y - 5.5, width: 11, height: 11)
+        context.fill(Path(ellipseIn: hub), with: .color(.white.opacity(0.92)))
+        let pin = CGRect(x: centre.x - 2.5, y: centre.y - 2.5, width: 5, height: 5)
+        context.fill(Path(ellipseIn: pin), with: .color(Palette.ink))
+    }
+
+    private func point(centre: CGPoint, radius: CGFloat, degrees: Double) -> CGPoint {
+        let radians = degrees * .pi / 180
+        return CGPoint(x: centre.x + radius * cos(radians),
+                       y: centre.y + radius * sin(radians))
     }
 
     private var displayValue: String {
         value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
     }
 
-    private func scaleLabel(_ value: Double) -> String {
-        value >= 1000 ? String(format: "%.0fk", value / 1000)
-            : (value >= 100 ? String(format: "%.0f", value) : String(format: "%.0f", value))
+    private func scaleLabel(_ number: Double) -> String {
+        number >= 1000 ? String(format: "%.0fk", number / 1000) : String(format: "%.0f", number)
     }
 }
 
