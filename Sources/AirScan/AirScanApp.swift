@@ -73,6 +73,25 @@ private enum SnapshotHook {
             if CommandLine.arguments.contains("--self-test") {
                 SelfTest.run()
             }
+            if CommandLine.arguments.contains("--speedtest") {
+                // Headless measurement, for verifying the endpoints and the transport
+                // without a click: prints the same numbers the panel would show.
+                let semaphore = DispatchSemaphore(value: 0)
+                Task.detached {
+                    do {
+                        let result = try await SpeedTestRunner(transport: URLSessionTransport()).run()
+                        let down = String(format: "%.1f", result.downloadMbps)
+                        let up = String(format: "%.1f", result.uploadMbps)
+                        let ping = String(format: "%.1f", result.latencyMs)
+                        print("speedtest: \(result.server.name) · \(down) Mbps down · \(up) Mbps up · \(ping) ms")
+                    } catch {
+                        print("speedtest: failed — \(error)")
+                    }
+                    semaphore.signal()
+                }
+                _ = semaphore.wait(timeout: .now() + 180)
+                exit(0)
+            }
         }
     }
 }
