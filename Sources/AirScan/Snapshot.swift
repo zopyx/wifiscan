@@ -138,6 +138,10 @@ enum Snapshot {
             render(RootView(model: windowModel), name: "12-live-uni1.png", size: windowSize, to: dir)
         }
 
+        // 13 — speed test panel, fixed numbers so the render needs no network
+        render(SpeedTestView(preview: .sample), name: "13-speedtest.png",
+               size: CGSize(width: 520, height: 272), to: dir)
+
         print("snapshots written to \(dir.path)")
     }
 

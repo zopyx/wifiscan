@@ -6,6 +6,13 @@ struct ChannelsView: View {
 
     private var band: WiFiBand { model.channelsBand }
 
+    /// One engine for the toolbar pill and the card: they disagreed when each
+    /// computed its own answer (the pill called a DFS channel the quietest).
+    private var advice: ChannelAdvice? {
+        let current = model.interface.band == band ? model.interface.channel : nil
+        return ChannelAnalysis.advice(for: model.networks, band: band, currentChannel: current)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             ContentHeader(
@@ -71,11 +78,11 @@ struct ChannelsView: View {
                 }
             }
             Spacer(minLength: 8)
-            if let recommendation = ChannelAnalysis.recommendation(for: model.networks, band: band) {
+            if let advice = advice {
                 HStack(spacing: 5) {
                     Image(systemName: "sparkles")
                         .font(.system(size: 9.5, weight: .bold))
-                    Text("Quietest here: channel \(recommendation.channel)")
+                    Text("Quietest here: channel \(advice.channel)")
                         .font(.system(size: 10.5, weight: .semibold))
                 }
                 .foregroundStyle(Palette.mint)
@@ -192,8 +199,7 @@ struct ChannelsView: View {
     // MARK: Recommendation
 
     private var recommendationCard: some View {
-        let recommendation = ChannelAnalysis.recommendation(for: model.networks, band: band)
-        let total = max(1, model.networks.filter { $0.band == band }.count)
+        let advice = advice
         return GlassCard(padding: 14) {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
@@ -206,16 +212,37 @@ struct ChannelsView: View {
                     Spacer()
                 }
 
-                if let recommendation {
+                if let advice {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text("\(recommendation.channel)")
+                        Text("\(advice.channel)")
                             .font(.display(30, .bold))
                             .foregroundStyle(Palette.mint)
                         Text("channel")
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(Palette.textTertiary)
+                        Spacer(minLength: 4)
+                        Text("\(advice.widthMHz) MHz")
+                            .font(.mono(9.5, .semibold))
+                            .foregroundStyle(Palette.textSecondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(Palette.surfaceStrong)
+                            )
+                        if advice.needsDFS {
+                            Text("DFS")
+                                .font(.mono(9.5, .semibold))
+                                .foregroundStyle(Palette.amber)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                        .fill(Palette.amber.opacity(0.14))
+                                )
+                        }
                     }
-                    Text(recommendationHint(recommendation, total: total))
+                    Text(recommendationSentence(advice))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -252,14 +279,13 @@ struct ChannelsView: View {
         }
     }
 
-    private func recommendationHint(_ score: ChannelScore, total: Int) -> String {
-        if score.networkCount == 0 {
-            return "No access point is using channel \(score.channel). Point your router here for a clean channel."
+    /// The big number already says which channel, so the prose is the reason, not
+    /// a repeat of the verdict — except when the answer is "stay where you are".
+    private func recommendationSentence(_ advice: ChannelAdvice) -> String {
+        if advice.headline.hasPrefix("You are already") {
+            return advice.headline + " " + advice.detail
         }
-        if score.networkCount == 1 {
-            return "Only one network on channel \(score.channel) of \(total). Best remaining option in this band."
-        }
-        return "\(score.networkCount) networks share channel \(score.channel) — quietest of the candidates, but not empty."
+        return advice.detail
     }
 
     // MARK: Facts

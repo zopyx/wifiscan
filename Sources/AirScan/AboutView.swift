@@ -253,7 +253,7 @@ struct AboutView: View {
                 .foregroundStyle(Palette.textTertiary)
                 .padding(.top, 1)
 
-            Text("Network names are only visible when macOS grants Location access. Nothing leaves this Mac: no analytics, no network calls of its own.")
+            Text("Network names are only visible when macOS grants Location access. No analytics, no tracking. The speed test you start yourself is the only connection the app makes.")
                 .font(.system(size: 10.5))
                 .foregroundStyle(Palette.textTertiary)
                 .lineSpacing(2)

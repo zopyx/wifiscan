@@ -212,6 +212,8 @@ final class AppModel {
     var channelsBand: WiFiBand = .band5
     /// Optional: draw the channel analysis below the list on the Networks page.
     var showChannelsPanel = false
+    /// Sheet flag for the speed test; the panel owns its own run state.
+    var showSpeedTest = false
     /// Hides the "demo data" chrome for App Store screenshots only.
     var appStorePresentation = false
 

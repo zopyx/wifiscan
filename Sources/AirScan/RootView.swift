@@ -29,6 +29,10 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in
             openAbout()
         }
+        .sheet(isPresented: Binding(get: { model.showSpeedTest },
+                                    set: { model.showSpeedTest = $0 })) {
+            SpeedTestView()
+        }
     }
 
     private var content: some View {

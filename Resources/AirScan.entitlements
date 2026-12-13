@@ -16,6 +16,12 @@
     <key>com.apple.security.files.user-selected.read-write</key>
     <true/>
 
+    <!-- The optional speed test talks to speed.cloudflare.com. It is the only
+         outbound connection the app ever makes, and only when the user presses
+         Start; a sandboxed app without this entitlement cannot open a socket. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+
     <!-- Read-only access to the user's Downloads is not requested: export goes
          through the save panel, which grants per-file access. -->
 </dict>

@@ -1,8 +1,8 @@
 # Wifi AirScan Help
 
-AirScan lists every Wi-Fi access point your Mac can hear, with the radio detail macOS itself never shows you: signal strength, noise, channel width, band, security and vendor. Everything is read locally; the app has no account, makes no network calls and sends nothing anywhere.
+AirScan lists every Wi-Fi access point your Mac can hear, with the radio detail macOS itself never shows you: signal strength, noise, channel width, band, security and vendor. Everything is read locally and the app has no account. Its only network traffic is the speed test, which runs when you ask for it.
 
-Topics: [Getting started](#getting-started) · [Reading the network list](#reading-the-network-list) · [Filtering and searching](#filtering-and-searching) · [The channel view](#the-channel-view) · [Inspector and signal history](#inspector-and-signal-history) · [Exporting](#exporting) · [Keyboard shortcuts](#keyboard-shortcuts) · [Permissions and privacy](#permissions-and-privacy) · [Troubleshooting](#troubleshooting)
+Topics: [Getting started](#getting-started) · [Reading the network list](#reading-the-network-list) · [Filtering and searching](#filtering-and-searching) · [The channel view](#the-channel-view) · [Speed test](#speed-test) · [Inspector and signal history](#inspector-and-signal-history) · [Exporting](#exporting) · [Keyboard shortcuts](#keyboard-shortcuts) · [Permissions and privacy](#permissions-and-privacy) · [Troubleshooting](#troubleshooting)
 
 ## Getting started
 
@@ -92,6 +92,28 @@ The recommendation line names the channel with the least load in the band you ar
 
 Available channels follow the country the Mac reports. That is why a scan in Germany shows channel 37 at 160 MHz while a Mac set to another region may not offer it at all.
 
+## Speed test
+
+_Measure download, upload and latency against Cloudflare's public endpoints._
+
+### What it measures
+
+Shift-Command-T opens the panel. Starting it fetches 25 MB from speed.cloudflare.com, posts 10 MB back and times four empty requests for the latency figure. Percentages are payload rates in Mbps; latency is the fastest of the four probes, in milliseconds.
+
+Cloudflare answers from whichever edge is nearest to you, so the result is your line and the way to that edge — not a promise about any other server.
+
+### What leaves your Mac
+
+Only the test traffic itself. There is no account, no identifier and no upload of the result: the last measurement stays in memory and disappears when the app quits.
+
+Cloudflare sees your IP address and the amount of data, exactly as it would for any web request. Nothing else is sent, and no other part of AirScan opens a network connection.
+
+### Reading the numbers
+
+A Wi-Fi link reported at 1200 Mbps that measures 300 Mbps is behaving normally — the radio rate is the ceiling, not the throughput. A result that climbs on a second run usually means the first run competed with something else on the line.
+
+Low download with normal upload points at congestion on the far side; low figures in both directions with a good signal points at the access point or the uplink behind it.
+
 ## Inspector and signal history
 
 _Everything known about one access point, and how it behaves over time._
@@ -160,7 +182,7 @@ AirScan never reads coordinates. The permission exists only to unlock the names 
 
 ### What is stored
 
-Signal history, your filter settings and the window layout, in your own Application Support folder. Nothing else, and nothing leaves the Mac: no analytics, no crash reporting, no advertising, no third-party SDK.
+Signal history, your filter settings and the window layout, in your own Application Support folder. Nothing else. No analytics, no crash reporting, no advertising, no third-party SDK — the speed test you start yourself is the only outbound connection the app makes.
 
 The app is sandboxed. It reads scan results macOS hands to any application; it cannot join, configure or disturb a network.
 

@@ -39,12 +39,12 @@ public enum HelpContent {
     public static let intro = """
     AirScan lists every Wi-Fi access point your Mac can hear, with the radio detail \
     macOS itself never shows you: signal strength, noise, channel width, band, \
-    security and vendor. Everything is read locally; the app has no account, makes \
-    no network calls and sends nothing anywhere.
+    security and vendor. Everything is read locally and the app has no account. \
+    Its only network traffic is the speed test, which runs when you ask for it.
     """
 
     public static let topics: [HelpTopic] = [gettingStarted, networkList, filtering,
-                                             channels, inspector, exporting,
+                                             channels, speedTest, inspector, exporting,
                                              shortcuts, permissions, troubleshooting]
 
     public static func topic(id: String) -> HelpTopic? {
@@ -135,6 +135,26 @@ public enum HelpContent {
             ])
         ])
 
+    static let speedTest = HelpTopic(
+        id: "speed-test",
+        title: "Speed test",
+        symbol: "bolt.horizontal",
+        summary: "Measure download, upload and latency against Cloudflare's public endpoints.",
+        sections: [
+            HelpSection(heading: "What it measures", paragraphs: [
+                "Shift-Command-T opens the panel. Starting it fetches 25 MB from speed.cloudflare.com, posts 10 MB back and times four empty requests for the latency figure. Percentages are payload rates in Mbps; latency is the fastest of the four probes, in milliseconds.",
+                "Cloudflare answers from whichever edge is nearest to you, so the result is your line and the way to that edge — not a promise about any other server."
+            ]),
+            HelpSection(heading: "What leaves your Mac", paragraphs: [
+                "Only the test traffic itself. There is no account, no identifier and no upload of the result: the last measurement stays in memory and disappears when the app quits.",
+                "Cloudflare sees your IP address and the amount of data, exactly as it would for any web request. Nothing else is sent, and no other part of AirScan opens a network connection."
+            ]),
+            HelpSection(heading: "Reading the numbers", paragraphs: [
+                "A Wi-Fi link reported at 1200 Mbps that measures 300 Mbps is behaving normally — the radio rate is the ceiling, not the throughput. A result that climbs on a second run usually means the first run competed with something else on the line.",
+                "Low download with normal upload points at congestion on the far side; low figures in both directions with a good signal points at the access point or the uplink behind it."
+            ])
+        ])
+
     static let inspector = HelpTopic(
         id: "inspector",
         title: "Inspector and signal history",
@@ -198,7 +218,7 @@ public enum HelpContent {
                 "AirScan never reads coordinates. The permission exists only to unlock the names macOS already collected."
             ]),
             HelpSection(heading: "What is stored", paragraphs: [
-                "Signal history, your filter settings and the window layout, in your own Application Support folder. Nothing else, and nothing leaves the Mac: no analytics, no crash reporting, no advertising, no third-party SDK.",
+                "Signal history, your filter settings and the window layout, in your own Application Support folder. Nothing else. No analytics, no crash reporting, no advertising, no third-party SDK — the speed test you start yourself is the only outbound connection the app makes.",
                 "The app is sandboxed. It reads scan results macOS hands to any application; it cannot join, configure or disturb a network."
             ]),
             HelpSection(heading: "Revoking access", paragraphs: [

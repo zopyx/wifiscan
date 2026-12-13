@@ -6,7 +6,7 @@ final class HelpContentTests: XCTestCase {
     func testTopicsAreUniqueAndPopulated() {
         let ids = HelpContent.topics.map(\.id)
         XCTAssertEqual(ids.count, Set(ids).count, "topic ids must be unique")
-        XCTAssertEqual(ids.count, 9, "the help menu and docs expect nine topics")
+        XCTAssertEqual(ids.count, 10, "the help menu and docs expect ten topics")
 
         for topic in HelpContent.topics {
             XCTAssertFalse(topic.title.isEmpty, "\(topic.id) has no title")
