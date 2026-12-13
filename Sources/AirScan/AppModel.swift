@@ -311,6 +311,9 @@ final class AppModel {
         }
         await scan()
         if autoRefresh != .off { startAutoRefresh(autoRefresh) }
+        // `--speedtest-panel` opens straight into the measurement panel; it is how
+        // the panel gets exercised on a real line without hunting for the menu.
+        if CommandLine.arguments.contains("--speedtest-panel") { showSpeedTest = true }
     }
 
     func requestLocationAccess() {
