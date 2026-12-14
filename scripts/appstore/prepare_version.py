@@ -19,24 +19,22 @@ RELEASED_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NE
                    "WAITING_FOR_REVIEW", "PROCESSING_FOR_APP_STORE", "READY_FOR_REVIEW")
 
 WHATS_NEW = {
-    "en-GB": """First release of Wifi AirScan, a native Wi-Fi survey tool for macOS.
+    "en-GB": """Wifi AirScan 1.0.2
 
-• Every access point in range with signal, SNR, band, channel width, security, PHY and vendor
-• Filters by name, band, a frequency window in MHz, security and minimum signal
-• Channel occupancy for 2.4, 5 and 6 GHz with the quietest-channel hint
-• Signal history per access point, CSV export of the current view
-• In-app Help with nine topics, reachable from the Help menu
+• New speed test in the sidebar: download, upload and latency against Cloudflare, M-Lab NDT7 or two LibreSpeed servers. Each direction runs 5, 10 or 20 seconds over several connections in parallel, with a live tachometer, a reading chart and latency measured under load (bufferbloat).
+• Pick the server: Cloudflare's nearest edge, any of M-Lab's nearby NDT7 servers, a fixed LibreSpeed endpoint, or your own HTTPS LibreSpeed server.
+• Channel advice now suggests the width that is actually clear, flags DFS channels, and says what staying on the current channel costs.
+• Help gained a speed-test topic; the speed test is a permanent sidebar item.
 
-Everything is computed locally: no account, no analytics, no network calls. Location access is only used so macOS reveals network names.""",
-    "de-DE": """Erste Version von Wifi AirScan, einem nativen WLAN-Analysewerkzeug für macOS.
+The speed test is the only feature that contacts a server, and only when you start it. No account, no analytics, no tracking.""",
+    "de-DE": """Wifi AirScan 1.0.2
 
-• Alle Access Points in Reichweite mit Signal, SNR, Band, Kanalbreite, Sicherheit, PHY und Hersteller
-• Filter nach Name, Band, Frequenzfenster in MHz, Sicherheit und Mindestsignal
-• Kanalauslastung für 2,4, 5 und 6 GHz inklusive Vorschlag für den ruhigsten Kanal
-• Signalverlauf je Access Point, CSV-Export der aktuellen Ansicht
-• Hilfe im Programm mit neun Themen, erreichbar über das Hilfe-Menü
+• Neuer Speedtest in der Seitenleiste: Download, Upload und Latenz gegen Cloudflare, M-Lab NDT7 oder zwei LibreSpeed-Server. Jede Richtung läuft 5, 10 oder 20 Sekunden über mehrere parallele Verbindungen, mit Live-Tacho, Verlaufskurve und Latenz unter Last (Bufferbloat).
+• Server wählbar: Cloudflares nächstgelegener Edge, jeder nahe M-Lab-NDT7-Server, ein fester LibreSpeed-Endpunkt oder ein eigener HTTPS-LibreSpeed-Server.
+• Die Kanalempfehlung nennt jetzt die tatsächlich freie Bandbreite, markiert DFS-Kanäle und beziffert, was der Verbleib auf dem aktuellen Kanal kostet.
+• Die Hilfe hat ein neues Thema zum Speedtest; der Speedtest ist fester Bestandteil der Seitenleiste.
 
-Alles wird lokal berechnet: kein Konto, keine Analyse, keine Netzwerkaufrufe. Der Standortzugriff dient nur dazu, dass macOS die Netzwerknamen zeigt.""",
+Der Speedtest ist die einzige Funktion mit Serverkontakt, und nur wenn Sie ihn starten. Kein Konto, keine Analyse, kein Tracking.""",
 }
 
 

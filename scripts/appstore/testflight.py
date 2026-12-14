@@ -12,15 +12,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 GROUP_NAME = "Internal Testers"
-WHAT_TO_TEST = """Wifi AirScan 1.0.1 — please look at:
+WHAT_TO_TEST = """Wifi AirScan 1.0.2 — please look at:
 
-• The network list: does it fill within a few seconds, and are names visible after granting Location access?
-• Filters: band chips, the frequency window in MHz, the Hidden chip.
-• The channel view for 2.4, 5 and 6 GHz — is the occupancy readable, does the quietest-channel hint make sense on your network?
-• Export (⌘E) — does the CSV open cleanly in Numbers or Excel?
-• Anything that looks wrong on your Mac's Wi-Fi setup, especially on 6 GHz."""
+• Speed test (sidebar): pick Cloudflare, M-Lab (nearest or a specific city) or Clouvider; watch the tachometer and chart while it runs; check the idle vs under-load latency figures and that "Run again" works.
+• Options drawer: duration 5/10/20 s, parallel streams 1–8, direction both/download/upload.
+• Channel page: the recommendation card now shows a width badge, a DFS badge where relevant, and a sentence about what moving would gain.
+• Custom server field: an HTTPS LibreSpeed base URL is accepted, an http:// one is refused.
+• Anything that looks wrong on your Mac's network — especially IPv6-only or 6 GHz setups."""
 
-DESCRIPTION = """Wifi AirScan is a Wi-Fi survey and troubleshooting tool for macOS. It lists every access point your Mac can hear — signal, noise, SNR, band, channel width, security and vendor — and shows which channels are busy and which are free. Everything is computed locally: no account, no analytics, no network calls. Grant Location access so macOS reveals network names; without it everything still works, just with blank SSIDs."""
+DESCRIPTION = """Wifi AirScan is a Wi-Fi survey and troubleshooting tool for macOS. It lists every access point your Mac can hear — signal, noise, SNR, band, channel width, security and vendor — shows which channels are busy and which are free, and includes an optional speed test (Cloudflare, M-Lab NDT7, LibreSpeed). Readings are computed locally: no account, no analytics, no tracking. The speed test contacts a server only when you start it. Grant Location access so macOS reveals network names; without it everything still works, just with blank SSIDs."""
 
 
 def main() -> int:
