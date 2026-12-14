@@ -10,6 +10,9 @@ public struct SpeedTestBackend: Sendable, Identifiable, Equatable, Hashable {
         case cloudflare
         /// LibreSpeed protocol: `garbage.php?ckSize=`, `empty.php`, `getIP.php`.
         case libreSpeed
+        /// M-Lab NDT7: WebSocket subprotocol `net.measurementlab.ndt.v7`, servers
+        /// resolved through locate.measurementlab.net.
+        case ndt7
     }
 
     public var id: String
@@ -36,6 +39,16 @@ public extension SpeedTestBackend {
         baseURL: URL(string: "https://speed.cloudflare.com")!
     )
 
+    /// M-Lab's NDT7 service: the base URL is the locate endpoint, the actual
+    /// WebSocket URL of the nearest server is resolved per run.
+    static let mlab = SpeedTestBackend(
+        id: "mlab",
+        name: "M-Lab",
+        location: "NDT7 — nearest server",
+        kind: .ndt7,
+        baseURL: URL(string: "https://locate.measurementlab.net")!
+    )
+
     static let clouviderFrankfurt = SpeedTestBackend(
         id: "clouvider-fra",
         name: "Clouvider",
@@ -52,7 +65,7 @@ public extension SpeedTestBackend {
         baseURL: URL(string: "https://nyc.speedtest.clouvider.net/backend")!
     )
 
-    static let catalog: [SpeedTestBackend] = [cloudflare, clouviderFrankfurt, clouviderNewYork]
+    static let catalog: [SpeedTestBackend] = [cloudflare, mlab, clouviderFrankfurt, clouviderNewYork]
 
     static func backend(id: String) -> SpeedTestBackend? {
         catalog.first { $0.id == id }
@@ -283,10 +296,10 @@ public struct SpeedTestServer: Sendable, Equatable {
         var parts = [name]
         if let colo, !colo.isEmpty {
             parts.append(location.isEmpty ? colo : "\(location) (\(colo))")
-            if let country, !country.isEmpty { parts.append(country) }
         } else if !location.isEmpty {
             parts.append(location)
         }
+        if let country, !country.isEmpty { parts.append(country) }
         return parts.joined(separator: " · ")
     }
 }
@@ -300,6 +313,8 @@ public enum SpeedTestEvent: Sendable, Equatable {
 public enum SpeedTestError: Error, Equatable {
     case badStatus(Int)
     case noTraffic
+    /// The locate service gave no usable server (NDT7 only).
+    case noServer
 }
 
 // MARK: - Rate sampling
@@ -388,15 +403,21 @@ public enum SpeedMath {
 /// One connection's worth of work. The engine opens several of these in parallel,
 /// so this protocol describes a single transfer, never the whole test. Callbacks
 /// report byte *deltas*, not running totals, so workers can add them to a shared
-/// tally without per-worker bookkeeping.
+/// tally without per-worker bookkeeping. `onRTT` carries a **server-observed** path
+/// latency in milliseconds when the protocol reports one (NDT7's TCPInfo), which is
+/// how the "under load" figure is filled without opening a second connection.
 public protocol SpeedTestLink: Sendable {
     /// Transfers for up to `seconds`, reporting bytes as they arrive.
-    func download(_ url: URL, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64
+    func download(_ url: URL, seconds: Double,
+                  onBytes: @escaping @Sendable (Int64) -> Void,
+                  onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64
     /// Uploads for up to `seconds`, reporting bytes as they are sent.
-    func upload(_ url: URL, chunkBytes: Int, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64
+    func upload(_ url: URL, chunkBytes: Int, seconds: Double,
+                onBytes: @escaping @Sendable (Int64) -> Void,
+                onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64
     /// Round trip of a tiny request, in seconds.
     func probe(_ url: URL) async throws -> Double
-    /// Small request that returns a body (server identity).
+    /// Small request that returns a body (server identity, locate answers).
     func fetch(_ url: URL) async throws -> Data
 }
 
@@ -419,13 +440,15 @@ public final class ByteTally: @unchecked Sendable {
     }
 }
 
-/// Latency probes taken while the line was busy.
+/// Latency readings taken while the line was busy — from a separate probe or from
+/// the server's own TCP measurements, depending on the protocol.
 final class LatencyWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var samples: [Double] = []
 
-    func record(seconds: Double) {
-        lock.lock(); samples.append(seconds * 1000); lock.unlock()
+    func record(milliseconds: Double) {
+        guard milliseconds > 0, milliseconds.isFinite else { return }
+        lock.lock(); samples.append(milliseconds); lock.unlock()
     }
 
     var medianMs: Double? {
@@ -436,12 +459,60 @@ final class LatencyWatch: @unchecked Sendable {
     }
 }
 
+// MARK: - M-Lab NDT7 locate
+
+public struct MLabServer: Sendable, Equatable {
+    public var server: SpeedTestServer
+    public var download: URL
+    public var upload: URL
+}
+
+public enum MLab {
+    public static let locateURL = URL(string: "https://locate.measurementlab.net/v2/nearest/ndt/ndt7")!
+    /// The subprotocol token from the NDT7 spec (v0.9+); the older
+    /// `net.measurementlab.net/v0.1/ndt7.download` is rejected with HTTP 400.
+    public static let subprotocol = "net.measurementlab.ndt.v7"
+
+    struct Response: Decodable {
+        struct Result: Decodable {
+            struct Location: Decodable {
+                var city: String?
+                var country: String?
+            }
+            var machine: String?
+            var location: Location?
+            var urls: [String: String]
+        }
+        var results: [Result]
+    }
+
+    /// Nearest NDT7 server. The locate service answers with `wss://` URLs that
+    /// already carry an access token, plus the city and country to display.
+    public static func parse(_ data: Data) -> MLabServer? {
+        guard let response = try? JSONDecoder().decode(Response.self, from: data),
+              let first = response.results.first else { return nil }
+        let downloadString = first.urls["wss:///ndt/v7/download"] ?? first.urls["ws:///ndt/v7/download"]
+        let uploadString = first.urls["wss:///ndt/v7/upload"] ?? first.urls["ws:///ndt/v7/upload"]
+        guard let downloadString, let uploadString,
+              let download = URL(string: downloadString), let upload = URL(string: uploadString) else { return nil }
+        return MLabServer(server: SpeedTestServer(name: "M-Lab",
+                                                  location: first.location?.city ?? "",
+                                                  country: first.location?.country),
+                          download: download, upload: upload)
+    }
+
+    static func locate(link: any SpeedTestLink) async -> MLabServer? {
+        guard let data = try? await link.fetch(locateURL) else { return nil }
+        return parse(data)
+    }
+}
+
 // MARK: - Engine
 
 /// Runs one speed test as a stream of updates: idle latency, then each direction
-/// with several connections in parallel while a separate probe watches how much
-/// latency the load adds. A timer samples the shared byte tally every
-/// `sampleInterval`, so the needle moves smoothly whatever the callbacks do.
+/// with several connections in parallel while latency under load is watched. A timer
+/// samples the shared byte tally every `sampleInterval`, so the needle moves
+/// smoothly whatever the callbacks do.
 public struct SpeedTestEngine: Sendable {
     private let link: any SpeedTestLink
     private let clock: @Sendable () -> Double
@@ -471,6 +542,46 @@ public struct SpeedTestEngine: Sendable {
         }
     }
 
+    // MARK: Targets
+
+    /// Where this run connects and how many connections it may open. HTTP backends
+    /// have static URLs; NDT7 resolves the nearest server from locate and is
+    /// single-connection by design.
+    struct Targets: Sendable {
+        var server: SpeedTestServer
+        var download: URL
+        var upload: URL
+        var latency: URL
+        var parallelDownload: Int
+        var parallelUpload: Int
+        /// Whether a separate probe connection measures latency during load. NDT7
+        /// reports its own TCP RTT instead, so it does not need one.
+        var probeDuringLoad: Bool
+    }
+
+    func resolve(_ options: SpeedTestOptions) async throws -> Targets {
+        let backend = options.backend
+        switch backend.kind {
+        case .ndt7:
+            guard let located = await MLab.locate(link: link) else { throw SpeedTestError.noServer }
+            return Targets(server: located.server,
+                           download: located.download,
+                           upload: located.upload,
+                           latency: located.download,
+                           parallelDownload: 1,
+                           parallelUpload: 1,
+                           probeDuringLoad: false)
+        case .cloudflare, .libreSpeed:
+            return Targets(server: await Self.server(for: backend, link: link),
+                           download: Self.downloadURL(backend: backend, chunkBytes: options.downloadChunkBytes),
+                           upload: Self.uploadURL(backend: backend),
+                           latency: Self.latencyURL(backend: backend),
+                           parallelDownload: max(1, options.parallelDownload),
+                           parallelUpload: max(1, options.parallelUpload),
+                           probeDuringLoad: true)
+        }
+    }
+
     // MARK: Execution
 
     private func execute(_ options: SpeedTestOptions,
@@ -478,58 +589,56 @@ public struct SpeedTestEngine: Sendable {
         let backend = options.backend
 
         continuation.yield(.update(Self.update(stage: .connecting)))
-        let server = await Self.server(for: backend, link: link)
-        continuation.yield(.server(server))
+        let targets = try await resolve(options)
+        continuation.yield(.server(targets.server))
 
         // Idle latency: the floor, and the baseline for bufferbloat.
         continuation.yield(.update(Self.update(stage: .latency)))
         var idleMs: [Double] = []
         for _ in 0..<max(1, options.latencyProbes) {
             try Task.checkCancellation()
-            let seconds = try await link.probe(Self.latencyURL(backend: backend))
+            let seconds = try await link.probe(targets.latency)
             idleMs.append(seconds * 1000)
             continuation.yield(.update(Self.update(stage: .latency,
                                                    elapsed: Double(idleMs.count),
-                                                   duration: Double(options.latencyProbes),
-                                                   loadedLatencyMs: nil)))
+                                                   duration: Double(options.latencyProbes))))
         }
         let idleLatency = (SpeedMath.median(idleMs) * 10).rounded() / 10
         let jitter = SpeedMath.jitter(idleMs)
 
         var download = PhaseSummary.empty
         if options.direction.measuresDownload {
-            download = try await phase(.download, options: options, backend: backend,
-                                       parallel: max(1, options.parallelDownload),
-                                       idleLatencyMs: idleLatency,
-                                       continuation: continuation,
-                                       startWorker: { tally, seconds in
-                                           try await Self.downloadWorkers(link: link, backend: backend,
-                                                                tally: tally, chunkBytes: options.downloadChunkBytes,
-                                                                parallel: max(1, options.parallelDownload), seconds: seconds)
+            download = try await phase(.download, options: options, targets: targets,
+                                       idleLatencyMs: idleLatency, continuation: continuation,
+                                       startWorker: { tally, watch, seconds in
+                                           try await Self.downloadWorkers(link: link, url: targets.download,
+                                                                          tally: tally, watch: watch,
+                                                                          parallel: targets.parallelDownload,
+                                                                          seconds: seconds)
                                        })
         }
 
         var upload = PhaseSummary.empty
         if options.direction.measuresUpload {
-            upload = try await phase(.upload, options: options, backend: backend,
-                                     parallel: max(1, options.parallelUpload),
-                                     idleLatencyMs: idleLatency,
-                                     continuation: continuation,
-                                     startWorker: { tally, seconds in
-                                         try await Self.uploadWorkers(link: link, backend: backend,
-                                                            tally: tally, chunkBytes: options.uploadChunkBytes,
-                                                            parallel: max(1, options.parallelUpload), seconds: seconds)
+            upload = try await phase(.upload, options: options, targets: targets,
+                                     idleLatencyMs: idleLatency, continuation: continuation,
+                                     startWorker: { tally, watch, seconds in
+                                         try await Self.uploadWorkers(link: link, url: targets.upload,
+                                                                      tally: tally, watch: watch,
+                                                                      chunkBytes: options.uploadChunkBytes,
+                                                                      parallel: targets.parallelUpload,
+                                                                      seconds: seconds)
                                      })
         }
 
         guard download.bytes > 0 || upload.bytes > 0 else { throw SpeedTestError.noTraffic }
 
         let result = SpeedTestResult(
-            server: server,
+            server: targets.server,
             backendID: backend.id,
             direction: options.direction,
             durationSeconds: options.duration,
-            parallelStreams: options.direction == .uploadOnly ? options.parallelUpload : options.parallelDownload,
+            parallelStreams: options.direction == .uploadOnly ? targets.parallelUpload : targets.parallelDownload,
             downloadMbps: download.average,
             uploadMbps: upload.average,
             downloadPeakMbps: download.peak,
@@ -557,11 +666,10 @@ public struct SpeedTestEngine: Sendable {
 
     private func phase(_ stage: SpeedTestStage,
                        options: SpeedTestOptions,
-                       backend: SpeedTestBackend,
-                       parallel: Int,
+                       targets: Targets,
                        idleLatencyMs: Double,
                        continuation: AsyncThrowingStream<SpeedTestEvent, Error>.Continuation,
-                       startWorker: @escaping @Sendable (ByteTally, Double) async throws -> Void) async throws -> PhaseSummary {
+                       startWorker: @escaping @Sendable (ByteTally, LatencyWatch, Double) async throws -> Void) async throws -> PhaseSummary {
         let tally = ByteTally()
         let watch = LatencyWatch()
         let started = clock()
@@ -570,23 +678,26 @@ public struct SpeedTestEngine: Sendable {
         continuation.yield(.update(Self.update(stage: stage, elapsed: 0, duration: options.duration,
                                                idleLatencyMs: idleLatencyMs)))
 
-        let watcher = Task { [link, clock] in
-            // Probe once straight away: the load is already running by now, and a
-            // reading must exist even if the phase is short.
-            if let rtt = try? await link.probe(Self.latencyURL(backend: backend)) {
-                watch.record(seconds: rtt)
-            }
-            while !Task.isCancelled, clock() < deadline {
-                try? await Task.sleep(nanoseconds: UInt64(max(0.1, options.loadProbeInterval) * 1_000_000_000))
-                guard !Task.isCancelled, clock() < deadline else { break }
-                if let rtt = try? await link.probe(Self.latencyURL(backend: backend)) {
-                    watch.record(seconds: rtt)
+        var watcher: Task<Void, Never>?
+        if targets.probeDuringLoad {
+            watcher = Task { [link, clock] in
+                // Probe once straight away: the load is already running by now, and
+                // a reading must exist even if the phase is short.
+                if let rtt = try? await link.probe(targets.latency) {
+                    watch.record(milliseconds: rtt * 1000)
+                }
+                while !Task.isCancelled, clock() < deadline {
+                    try? await Task.sleep(nanoseconds: UInt64(max(0.1, options.loadProbeInterval) * 1_000_000_000))
+                    guard !Task.isCancelled, clock() < deadline else { break }
+                    if let rtt = try? await link.probe(targets.latency) {
+                        watch.record(milliseconds: rtt * 1000)
+                    }
                 }
             }
         }
 
         let workers = Task {
-            try await startWorker(tally, max(0.5, options.duration))
+            try await startWorker(tally, watch, max(0.5, options.duration))
         }
 
         // Seed the sampler with a zero reading so the first real sample is measured
@@ -615,7 +726,7 @@ public struct SpeedTestEngine: Sendable {
             try? await Task.sleep(nanoseconds: UInt64(max(0.02, options.sampleInterval) * 1_000_000_000))
         }
 
-        watcher.cancel()
+        watcher?.cancel()
 
         // The workers stop themselves at the same deadline; wait for them so a
         // late error can still be reported when nothing was measured.
@@ -636,30 +747,31 @@ public struct SpeedTestEngine: Sendable {
 
     // MARK: Workers
 
-    static func downloadWorkers(link: any SpeedTestLink, backend: SpeedTestBackend,
-                                tally: ByteTally, chunkBytes: Int, parallel: Int,
-                                seconds: Double) async throws {
-        let url = downloadURL(backend: backend, chunkBytes: chunkBytes)
+    static func downloadWorkers(link: any SpeedTestLink, url: URL,
+                                tally: ByteTally, watch: LatencyWatch,
+                                parallel: Int, seconds: Double) async throws {
         let sink: @Sendable (Int64) -> Void = { delta in tally.add(delta) }
+        let rtt: @Sendable (Double) -> Void = { ms in watch.record(milliseconds: ms) }
         try await withThrowingTaskGroup(of: Void.self) { group in
-            for _ in 0..<parallel {
+            for _ in 0..<max(1, parallel) {
                 group.addTask {
-                    _ = try await link.download(url, seconds: seconds, onBytes: sink)
+                    _ = try await link.download(url, seconds: seconds, onBytes: sink, onRTT: rtt)
                 }
             }
             try await group.waitForAll()
         }
     }
 
-    static func uploadWorkers(link: any SpeedTestLink, backend: SpeedTestBackend,
-                              tally: ByteTally, chunkBytes: Int, parallel: Int,
-                              seconds: Double) async throws {
-        let url = uploadURL(backend: backend)
+    static func uploadWorkers(link: any SpeedTestLink, url: URL,
+                              tally: ByteTally, watch: LatencyWatch,
+                              chunkBytes: Int, parallel: Int, seconds: Double) async throws {
         let sink: @Sendable (Int64) -> Void = { delta in tally.add(delta) }
+        let rtt: @Sendable (Double) -> Void = { ms in watch.record(milliseconds: ms) }
         try await withThrowingTaskGroup(of: Void.self) { group in
-            for _ in 0..<parallel {
+            for _ in 0..<max(1, parallel) {
                 group.addTask {
-                    _ = try await link.upload(url, chunkBytes: chunkBytes, seconds: seconds, onBytes: sink)
+                    _ = try await link.upload(url, chunkBytes: chunkBytes, seconds: seconds,
+                                              onBytes: sink, onRTT: rtt)
                 }
             }
             try await group.waitForAll()
@@ -676,7 +788,7 @@ public struct SpeedTestEngine: Sendable {
                         loadedLatencyMs: loadedLatencyMs, idleLatencyMs: idleLatencyMs, bytes: 0)
     }
 
-    // MARK: Endpoints
+    // MARK: Endpoints (HTTP backends)
 
     /// 50 MB per request: Cloudflare answers 403 above roughly 99 MB, and many
     /// connections in parallel is how a line is actually used anyway.
@@ -689,6 +801,8 @@ public struct SpeedTestEngine: Sendable {
             let megabytes = max(1, chunkBytes / 1_000_000)
             return backend.baseURL.appending(path: "garbage.php")
                 .appending(queryItems: [.init(name: "ckSize", value: String(megabytes))])
+        case .ndt7:
+            return backend.baseURL
         }
     }
 
@@ -698,6 +812,8 @@ public struct SpeedTestEngine: Sendable {
             return backend.baseURL.appending(path: "__up")
         case .libreSpeed:
             return backend.baseURL.appending(path: "empty.php")
+        case .ndt7:
+            return backend.baseURL
         }
     }
 
@@ -708,6 +824,8 @@ public struct SpeedTestEngine: Sendable {
                 .appending(queryItems: [.init(name: "bytes", value: "0")])
         case .libreSpeed:
             return backend.baseURL.appending(path: "empty.php")
+        case .ndt7:
+            return backend.baseURL
         }
     }
 
@@ -717,6 +835,8 @@ public struct SpeedTestEngine: Sendable {
             return URL(string: "https://www.cloudflare.com/cdn-cgi/trace")!
         case .libreSpeed:
             return backend.baseURL.appending(path: "getIP.php")
+        case .ndt7:
+            return MLab.locateURL
         }
     }
 
@@ -741,6 +861,9 @@ public struct SpeedTestEngine: Sendable {
                                    country: country)
         case .libreSpeed:
             return SpeedTestServer(name: backend.name, location: backend.location)
+        case .ndt7:
+            let located = await MLab.locate(link: link)
+            return located?.server ?? SpeedTestServer(name: backend.name, location: backend.location)
         }
     }
 
@@ -762,15 +885,57 @@ public struct SpeedTestEngine: Sendable {
     }
 }
 
+// MARK: - NDT7 measurement messages
+
+/// The subset of the server's JSON measurements this app reads: `TCPInfo.RTT` and
+/// `TCPInfo.MinRTT`, both in microseconds.
+struct NDT7Measurement: Decodable {
+    struct TCPInfo: Decodable {
+        var RTT: Int?
+        var MinRTT: Int?
+    }
+    var TCPInfo: TCPInfo?
+}
+
+extension NDT7Measurement {
+    static func parse(_ text: String) -> NDT7Measurement? {
+        try? JSONDecoder().decode(NDT7Measurement.self, from: Data(text.utf8))
+    }
+
+    /// Current smoothed RTT of the measured connection, in milliseconds.
+    static func rttMilliseconds(_ text: String) -> Double? {
+        guard let value = parse(text)?.TCPInfo?.RTT, value > 0 else { return nil }
+        return Double(value) / 1000
+    }
+
+    /// Path floor RTT in milliseconds — the closest thing NDT7 has to idle latency.
+    static func minimumRTTMilliseconds(_ text: String) -> Double? {
+        guard let info = parse(text)?.TCPInfo else { return nil }
+        if let minimum = info.MinRTT, minimum > 0 { return Double(minimum) / 1000 }
+        if let rtt = info.RTT, rtt > 0 { return Double(rtt) / 1000 }
+        return nil
+    }
+}
+
 // MARK: - URLSession link
 
-/// Counts bytes from URLSession's delegate callbacks. Reading `URLSession.AsyncBytes`
-/// yields one byte per suspension — far too slow at these rates — while
-/// `didReceive data:` and `didSendBodyData` report at chunk granularity.
+/// Counts bytes from URLSession's delegate callbacks for HTTP endpoints and speaks
+/// the NDT7 WebSocket protocol for M-Lab. Reading `URLSession.AsyncBytes` yields
+/// one byte per suspension — far too slow at these rates — while `didReceive data:`
+/// and `didSendBodyData` report at chunk granularity.
 public struct URLSessionLink: SpeedTestLink {
     public init() {}
 
-    public func download(_ url: URL, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+    private static func isWebSocket(_ url: URL) -> Bool {
+        url.scheme == "ws" || url.scheme == "wss"
+    }
+
+    public func download(_ url: URL, seconds: Double,
+                         onBytes: @escaping @Sendable (Int64) -> Void,
+                         onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64 {
+        if Self.isWebSocket(url) {
+            return try await ndt7Download(url, seconds: seconds, onBytes: onBytes, onRTT: onRTT)
+        }
         let counter = ByteCounter(onDelta: onBytes)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
@@ -801,7 +966,12 @@ public struct URLSessionLink: SpeedTestLink {
         return counter.total
     }
 
-    public func upload(_ url: URL, chunkBytes: Int, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+    public func upload(_ url: URL, chunkBytes: Int, seconds: Double,
+                       onBytes: @escaping @Sendable (Int64) -> Void,
+                       onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64 {
+        if Self.isWebSocket(url) {
+            return try await ndt7Upload(url, seconds: seconds, onBytes: onBytes, onRTT: onRTT)
+        }
         let counter = ByteCounter(onDelta: onBytes)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
@@ -835,6 +1005,9 @@ public struct URLSessionLink: SpeedTestLink {
     }
 
     public func probe(_ url: URL) async throws -> Double {
+        if Self.isWebSocket(url) {
+            return try await ndt7Probe(url)
+        }
         var request = URLRequest(url: url, timeoutInterval: 20)
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         let started = DispatchTime.now().uptimeNanoseconds
@@ -854,6 +1027,123 @@ public struct URLSessionLink: SpeedTestLink {
             throw SpeedTestError.badStatus(http.statusCode)
         }
         return data
+    }
+
+    // MARK: NDT7 over WebSocket
+
+    /// Downloads until the deadline: binary frames are payload, text frames are the
+    /// server's measurements (which carry the RTT).
+    private func ndt7Download(_ url: URL, seconds: Double,
+                              onBytes: @escaping @Sendable (Int64) -> Void,
+                              onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64 {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.webSocketTask(with: url, protocols: [MLab.subprotocol])
+        task.resume()
+
+        let closer = Task {
+            try? await Task.sleep(nanoseconds: UInt64(max(0.3, seconds) * 1_000_000_000))
+            task.cancel(with: .normalClosure, reason: nil)
+        }
+        defer { closer.cancel() }
+
+        var total: Int64 = 0
+        while true {
+            let message: URLSessionWebSocketTask.Message
+            do {
+                message = try await task.receive()
+            } catch {
+                break
+            }
+            switch message {
+            case .data(let data):
+                total += Int64(data.count)
+                onBytes(Int64(data.count))
+            case .string(let text):
+                if let rtt = NDT7Measurement.rttMilliseconds(text) { onRTT(rtt) }
+            @unknown default:
+                break
+            }
+        }
+        return total
+    }
+
+    /// Uploads fixed-size binary frames until the deadline, draining the server's
+    /// text measurements in parallel so control frames never stall the socket.
+    private func ndt7Upload(_ url: URL, seconds: Double,
+                            onBytes: @escaping @Sendable (Int64) -> Void,
+                            onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64 {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.webSocketTask(with: url, protocols: [MLab.subprotocol])
+        task.resume()
+
+        let reader = Task {
+            while true {
+                let message: URLSessionWebSocketTask.Message
+                do {
+                    message = try await task.receive()
+                } catch {
+                    return
+                }
+                if case .string(let text) = message,
+                   let rtt = NDT7Measurement.rttMilliseconds(text) {
+                    onRTT(rtt)
+                }
+            }
+        }
+
+        let chunk = Data(count: 65_536)
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(max(0.3, seconds) * 1_000_000_000)
+        var total: Int64 = 0
+        do {
+            while DispatchTime.now().uptimeNanoseconds < deadline {
+                try Task.checkCancellation()
+                try await task.send(.data(chunk))
+                total += Int64(chunk.count)
+                onBytes(Int64(chunk.count))
+            }
+        } catch {
+            if total == 0 {
+                reader.cancel()
+                throw error
+            }
+        }
+        task.cancel(with: .normalClosure, reason: nil)
+        reader.cancel()
+        return total
+    }
+
+    /// NDT7 latency: the server's own `TCPInfo.MinRTT`, which is the path round trip
+    /// without the TLS handshake in it. Falls back to the time the first message
+    /// took if no measurement arrives in time.
+    private func ndt7Probe(_ url: URL) async throws -> Double {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.invalidateAndCancel() }
+        let task = session.webSocketTask(with: url, protocols: [MLab.subprotocol])
+        task.resume()
+
+        let started = DispatchTime.now().uptimeNanoseconds
+        let closer = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            task.cancel(with: .normalClosure, reason: nil)
+        }
+        defer { closer.cancel() }
+
+        while true {
+            let message: URLSessionWebSocketTask.Message
+            do {
+                message = try await task.receive()
+            } catch {
+                break
+            }
+            if case .string(let text) = message,
+               let minimum = NDT7Measurement.minimumRTTMilliseconds(text) {
+                task.cancel(with: .normalClosure, reason: nil)
+                return minimum / 1000
+            }
+        }
+        return Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
     }
 }
 

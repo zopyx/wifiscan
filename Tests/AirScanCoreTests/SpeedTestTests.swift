@@ -32,15 +32,31 @@ final class FakeLink: SpeedTestLink, @unchecked Sendable {
     private var uploadCalls = 0
     private var active = 0
     private var maxActive = 0
+    private var probeTotal = 0
+    private var rttSamples: [Double]
+    private let locateJSON: String?
 
     init(ticks: Int = 4,
          bytesPerTick: Int64 = 1_000_000,
          probes: [Double] = [0.010, 0.020, 0.030, 0.020, 0.020],
-         trace: String? = "colo=FRA\nloc=DE\nip=2a02::1") {
+         trace: String? = "colo=FRA\nloc=DE\nip=2a02::1",
+         rttMilliseconds: [Double] = [],
+         locate: String? = nil) {
         self.ticks = ticks
         self.bytesPerTick = bytesPerTick
         self.probes = probes
         self.traceText = trace
+        self.rttSamples = rttMilliseconds
+        self.locateJSON = locate
+    }
+
+    var probeCallCount: Int { lock.lock(); defer { lock.unlock() }; return probeTotal }
+
+    private func nextRTT() -> Double {
+        lock.lock(); defer { lock.unlock() }
+        guard !rttSamples.isEmpty else { return 0 }
+        let value = rttSamples.removeFirst()
+        return value
     }
 
     var downloadCallCount: Int { lock.lock(); defer { lock.unlock() }; return downloadCalls }
@@ -66,7 +82,9 @@ final class FakeLink: SpeedTestLink, @unchecked Sendable {
         return probes.isEmpty ? 0.02 : probes[index]
     }
 
-    func download(_ url: URL, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+    func download(_ url: URL, seconds: Double,
+                  onBytes: @escaping @Sendable (Int64) -> Void,
+                  onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64 {
         enter(upload: false)
         defer { leave() }
         var total: Int64 = 0
@@ -74,12 +92,16 @@ final class FakeLink: SpeedTestLink, @unchecked Sendable {
             try Task.checkCancellation()
             total += bytesPerTick
             onBytes(bytesPerTick)
+            let rtt = nextRTT()
+            if rtt > 0 { onRTT(rtt) }
             await Task.yield()
         }
         return total
     }
 
-    func upload(_ url: URL, chunkBytes: Int, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+    func upload(_ url: URL, chunkBytes: Int, seconds: Double,
+                onBytes: @escaping @Sendable (Int64) -> Void,
+                onRTT: @escaping @Sendable (Double) -> Void) async throws -> Int64 {
         enter(upload: true)
         defer { leave() }
         var total: Int64 = 0
@@ -87,17 +109,27 @@ final class FakeLink: SpeedTestLink, @unchecked Sendable {
             try Task.checkCancellation()
             total += bytesPerTick
             onBytes(bytesPerTick)
+            let rtt = nextRTT()
+            if rtt > 0 { onRTT(rtt) }
             await Task.yield()
         }
         return total
     }
 
     func probe(_ url: URL) async throws -> Double {
-        nextProbe()
+        bumpProbe()
+        return nextProbe()
+    }
+
+    private func bumpProbe() {
+        lock.lock(); probeTotal += 1; lock.unlock()
     }
 
     func fetch(_ url: URL) async throws -> Data {
-        Data((traceText ?? "").utf8)
+        if url.absoluteString.contains("locate.measurementlab.net"), let locateJSON {
+            return Data(locateJSON.utf8)
+        }
+        return Data((traceText ?? "").utf8)
     }
 }
 
@@ -296,6 +328,64 @@ final class SpeedTestTests: XCTestCase {
         XCTAssertEqual(link.uploadCallCount, 0)
         XCTAssertGreaterThan(outcome.result.downloadBytes, 0)
         XCTAssertEqual(outcome.result.uploadBytes, 0)
+    }
+
+    // MARK: M-Lab NDT7
+
+    private let locateFixture = """
+    {"results":[{"machine":"mlab2-zrh03.mlab-oti.measurement-lab.org",
+      "location":{"city":"Zurich","country":"CH"},
+      "urls":{"wss:///ndt/v7/download":"wss://ndt-mlab2-zrh03.mlab-oti.measurement-lab.org/ndt/v7/download?access_token=t",
+              "wss:///ndt/v7/upload":"wss://ndt-mlab2-zrh03.mlab-oti.measurement-lab.org/ndt/v7/upload?access_token=t"}}]}
+    """
+
+    func testMLabLocateParsesNearestServer() throws {
+        let located = try XCTUnwrap(MLab.parse(Data(locateFixture.utf8)))
+        XCTAssertEqual(located.server.display, "M-Lab · Zurich · CH")
+        XCTAssertEqual(located.download.scheme, "wss")
+        XCTAssertTrue(located.download.absoluteString.hasSuffix("/ndt/v7/download?access_token=t"))
+        XCTAssertTrue(located.upload.absoluteString.contains("/ndt/v7/upload"))
+    }
+
+    func testMLabLocateRejectsAnEmptyAnswer() {
+        XCTAssertNil(MLab.parse(Data(#"{"results":[]}"#.utf8)))
+        XCTAssertNil(MLab.parse(Data("not json".utf8)))
+    }
+
+    func testNDT7MeasurementReadsServerRTT() {
+        let text = #"{"TCPInfo":{"RTT":27016,"MinRTT":17320},"BBRInfo":{"BW":5}}"#
+        XCTAssertEqual(NDT7Measurement.rttMilliseconds(text), 27.016)
+        XCTAssertEqual(NDT7Measurement.minimumRTTMilliseconds(text), 17.32)
+        XCTAssertNil(NDT7Measurement.rttMilliseconds("plain text"))
+        XCTAssertNil(NDT7Measurement.minimumRTTMilliseconds(#"{"TCPInfo":{"RTT":0}}"#))
+    }
+
+    func testNDT7BackendIsListedAndUsesOneConnection() async throws {
+        XCTAssertTrue(SpeedTestBackend.catalog.contains(.mlab))
+        XCTAssertEqual(SpeedTestBackend.mlab.kind, .ndt7)
+
+        let link = FakeLink(rttMilliseconds: [22, 30, 26, 24], locate: locateFixture)
+        let outcome = try await run(options(.mlab, parallel: 6), link: link)
+
+        XCTAssertEqual(outcome.result.server.display, "M-Lab · Zurich · CH")
+        XCTAssertEqual(outcome.result.backendID, "mlab")
+        XCTAssertEqual(link.downloadCallCount, 1, "NDT7 is single-connection by design")
+        XCTAssertEqual(link.uploadCallCount, 1)
+        XCTAssertEqual(outcome.result.parallelStreams, 1)
+        // Loaded latency comes from the server's TCPInfo stream, not from probes.
+        XCTAssertNotNil(outcome.result.latencyLoadedMs)
+        XCTAssertEqual(link.probeCallCount, 5, "only the idle probes open a connection")
+        XCTAssertNotNil(outcome.result.bufferbloatMs)
+    }
+
+    func testNDT7WithoutLocateIsAnErrorNotASilentZero() async {
+        let link = FakeLink(locate: nil)
+        do {
+            _ = try await run(options(.mlab), link: link)
+            XCTFail("no locate answer must fail the run")
+        } catch {
+            XCTAssertEqual(error as? SpeedTestError, .noServer)
+        }
     }
 
     func testSilentLinkIsAnErrorNotAZero() async {

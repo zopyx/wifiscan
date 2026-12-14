@@ -319,6 +319,15 @@ struct SpeedTestView: View {
 
     // MARK: Values
 
+    /// The M-Lab backend is single-connection by design; say so instead of promising
+    /// parallel streams it will not open.
+    private var explanation: String {
+        if options.backend.kind == .ndt7 {
+            return "M-Lab NDT7 uses one connection per direction, \(Int(options.duration)) s each, and reports latency under load from the server's own TCP measurements."
+        }
+        return "\(options.parallelDownload) downloads and \(options.parallelUpload) uploads in parallel, \(Int(options.duration)) s each. A separate probe measures how much latency the load adds."
+    }
+
     private var downloadValue: String {
         if let shownResult { return format(shownResult.downloadMbps) }
         guard current.stage == .download || current.stage == .upload else { return "—" }
@@ -671,6 +680,8 @@ struct SpeedTestView: View {
                 return "The server answered \(code). Try another server in the header."
             case .noTraffic:
                 return "No data moved — the server is reachable but returned nothing."
+            case .noServer:
+                return "M-Lab's locate service returned no usable server. Try another provider."
             }
         }
         let text = (error as NSError).localizedDescription

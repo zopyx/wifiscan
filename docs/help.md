@@ -108,7 +108,9 @@ The tachometer follows an exponentially smoothed rate, the amber tick marks the 
 
 Duration sets how long each direction runs. Parallel streams trades politeness for accuracy: one stream can be capped per connection while four or six saturate the line. Direction limits the test to Download or Upload.
 
-The server menu lists Cloudflare's anycast edge plus two fixed LibreSpeed servers, or your own HTTPS LibreSpeed endpoint: paste its base URL into the field and choose Use custom server.
+The server menu lists Cloudflare's anycast edge, M-Lab's NDT7 service (it resolves the nearest server through locate.measurementlab.net and is single-connection by design), two fixed LibreSpeed servers, or your own HTTPS LibreSpeed endpoint: paste its base URL into the field and choose Use custom server.
+
+With M-Lab, latency under load comes from the server's own TCP measurements (TCPInfo RTT) rather than a second probe connection, so the Under load figure appears even though no extra request runs.
 
 ### What leaves your Mac
 
