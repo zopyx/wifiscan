@@ -220,7 +220,8 @@ final class AppModel {
     var appStorePresentation = false
     /// Snapshot seam: a fixed speed test result, so the render needs no network.
     var speedTestPreview: SpeedTestResult?
-    var speedTestPreviewSamples: [SpeedSample] = []
+    var speedTestPreviewUpdates: [SpeedTestUpdate] = []
+    var speedTestPreviewShowsOptions = false
 
     private var scanner: WiFiScanning
     private let permission = LocationPermission()

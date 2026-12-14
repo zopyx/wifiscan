@@ -139,19 +139,24 @@ public enum HelpContent {
         id: "speed-test",
         title: "Speed test",
         symbol: "bolt.horizontal",
-        summary: "Measure download, upload and latency against Cloudflare's public endpoints.",
+        summary: "Measure download, upload, latency and bufferbloat against a public server.",
         sections: [
             HelpSection(heading: "What it measures", paragraphs: [
-                "Speed test in the sidebar (Shift-Command-T) runs each direction for a span you choose — 8, 15 or 30 seconds — so the line settles and the reading stops climbing. Percentages are payload rates in Mbps; latency is the fastest of five probes, in milliseconds.",
-                "The tachometer shows the live rate while a phase runs, the amber tick marks the peak, and the sparkline below keeps the last 80 readings."
+                "Speed test in the sidebar (Shift-Command-T) opens several connections in parallel per direction — six downloads and three uploads by default — because a single TCP stream rarely fills a modern line. Each direction runs for 5, 10 or 20 seconds, chosen in Options.",
+                "Latency is the median of five small probes before the load starts. While a direction runs, a separate probe keeps measuring, and the Under load card shows what the round trip becomes when the line is saturated. The difference is bufferbloat, the lag calls and games feel.",
+                "The tachometer follows an exponentially smoothed rate, the amber tick marks the peak, and the chart keeps the last 600 readings with the upload phase in violet."
+            ]),
+            HelpSection(heading: "Options", paragraphs: [
+                "Duration sets how long each direction runs. Parallel streams trades politeness for accuracy: one stream can be capped per connection while four or six saturate the line. Direction limits the test to Download or Upload.",
+                "The server menu lists Cloudflare's anycast edge plus two fixed LibreSpeed servers, or your own HTTPS LibreSpeed endpoint: paste its base URL into the field and choose Use custom server."
             ]),
             HelpSection(heading: "What leaves your Mac", paragraphs: [
                 "Only the test traffic itself. There is no account, no identifier and no upload of the result: the last measurement stays in memory and disappears when the app quits.",
                 "The server sees your IP address and the amount of data, exactly as it would for any web request. Nothing else is sent, and no other part of AirScan opens a network connection."
             ]),
             HelpSection(heading: "Reading the numbers", paragraphs: [
-                "A Wi-Fi link reported at 1200 Mbps that measures 300 Mbps is behaving normally — the radio rate is the ceiling, not the throughput. A result that climbs on a second run usually means the first run competed with something else on the line. Pick a different server in the header to tell a slow line from a slow route.",
-                "Low download with normal upload points at congestion on the far side; low figures in both directions with a good signal points at the access point or the uplink behind it."
+                "A Wi-Fi link reported at 1200 Mbps that measures 300 Mbps is behaving normally — the radio rate is the ceiling, not the throughput. Stability is one minus the coefficient of variation of the readings: 94 % means a steady line, 60 % a bursty one.",
+                "Low download with normal upload points at congestion on the far side; low figures in both directions with a good signal points at the access point or the uplink behind it. If one server is far slower than another, the route is the problem, not your line."
             ])
         ])
 

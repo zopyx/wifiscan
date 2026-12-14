@@ -143,8 +143,16 @@ enum Snapshot {
         let speed = demoModel()
         speed.section = .speedTest
         speed.speedTestPreview = .sample
-        speed.speedTestPreviewSamples = SpeedTestResult.sampleCurve
+        speed.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
         render(RootView(model: speed), name: "13-speedtest.png", size: windowSize, to: dir)
+
+        // 13b — the same page with the options drawer open
+        let speedOptions = demoModel()
+        speedOptions.section = .speedTest
+        speedOptions.speedTestPreview = .sample
+        speedOptions.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
+        speedOptions.speedTestPreviewShowsOptions = true
+        render(RootView(model: speedOptions), name: "13b-speedtest-options.png", size: windowSize, to: dir)
 
         print("snapshots written to \(dir.path)")
     }

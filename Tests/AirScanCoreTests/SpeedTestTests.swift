@@ -1,263 +1,108 @@
 import XCTest
 @testable import AirScanCore
 
-/// A clock the fake transport can advance, so sample rates are deterministic.
-final class FakeClock: @unchecked Sendable {
+/// Every `now()` call returns a value `step` later, so an engine loop bounded by a
+/// deadline makes a bounded number of iterations regardless of real time.
+final class SteppingClock: @unchecked Sendable {
     private let lock = NSLock()
     private var value: Double = 0
+    private let step: Double
 
-    var now: Double {
-        lock.lock(); defer { lock.unlock() }; return value
+    init(step: Double = 0.05) {
+        self.step = step
     }
 
-    func advance(_ seconds: Double) {
-        lock.lock(); value += seconds; lock.unlock()
+    func now() -> Double {
+        lock.lock(); defer { lock.unlock() }
+        let current = value
+        value += step
+        return current
     }
 }
 
-/// Replays a scripted run: fixed latency probes, a trace reply, and byte counts
-/// advanced by the fake clock. No test here opens a socket.
-final class ScriptedTransport: SpeedTestTransport, @unchecked Sendable {
-    struct Step {
-        var bytes: Int64
-        var seconds: Double
-    }
-
+/// A link that emits a fixed number of byte ticks per call, with scripted probes.
+final class FakeLink: SpeedTestLink, @unchecked Sendable {
     private let lock = NSLock()
-    private let clock: FakeClock
-    private let downloadSteps: [Step]
-    private let uploadSteps: [Step]
-    private var probeSeconds: [Double]
+    private let ticks: Int
+    private let bytesPerTick: Int64
+    private var probes: [Double]
     private var probeIndex = 0
-    private let trace: String?
-    private(set) var requests: [String] = []
-    private(set) var lastStatus: Int?
+    private let traceText: String?
+    private var downloadCalls = 0
+    private var uploadCalls = 0
+    private var active = 0
+    private var maxActive = 0
 
-    init(clock: FakeClock,
-         download: [Step] = [],
-         upload: [Step] = [],
-         probes: [Double] = [0.02],
+    init(ticks: Int = 4,
+         bytesPerTick: Int64 = 1_000_000,
+         probes: [Double] = [0.010, 0.020, 0.030, 0.020, 0.020],
          trace: String? = "colo=FRA\nloc=DE\nip=2a02::1") {
-        self.clock = clock
-        self.downloadSteps = download
-        self.uploadSteps = upload
-        self.probeSeconds = probes
-        self.trace = trace
+        self.ticks = ticks
+        self.bytesPerTick = bytesPerTick
+        self.probes = probes
+        self.traceText = trace
     }
 
-    func measureDownload(url: (Int) -> URL,
-                         chunkBytes: Int,
-                         seconds: Double,
-                         onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
-        record(url(chunkBytes))
-        var total: Int64 = 0
-        for step in downloadSteps {
-            clock.advance(step.seconds)
-            total += step.bytes
-            onBytes(total)
-        }
-        return total
+    var downloadCallCount: Int { lock.lock(); defer { lock.unlock() }; return downloadCalls }
+    var uploadCallCount: Int { lock.lock(); defer { lock.unlock() }; return uploadCalls }
+    var peakConcurrency: Int { lock.lock(); defer { lock.unlock() }; return maxActive }
+
+    private func enter(upload: Bool) {
+        lock.lock()
+        if upload { uploadCalls += 1 } else { downloadCalls += 1 }
+        active += 1
+        maxActive = max(maxActive, active)
+        lock.unlock()
     }
 
-    func measureUpload(url: URL,
-                       chunkBytes: Int,
-                       seconds: Double,
-                       onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
-        record(url)
-        var total: Int64 = 0
-        for step in uploadSteps {
-            clock.advance(step.seconds)
-            total += step.bytes
-            onBytes(total)
-        }
-        return total
+    private func leave() {
+        lock.lock(); active -= 1; lock.unlock()
     }
 
-    func fetch(_ url: URL) async throws -> (data: Data, seconds: Double) {
-        record(url)
-        if url.absoluteString.contains("cdn-cgi/trace") || url.absoluteString.contains("getIP.php") {
-            let text = trace ?? ""
-            return (Data(text.utf8), 0.03)
-        }
-        return (Data(), nextProbe())
-    }
-
-    /// Non-async so the lock is legal under Swift 6.
     private func nextProbe() -> Double {
         lock.lock(); defer { lock.unlock() }
-        let index = min(probeIndex, max(0, probeSeconds.count - 1))
+        let index = min(probeIndex, max(0, probes.count - 1))
         probeIndex += 1
-        return probeSeconds.isEmpty ? 0.02 : probeSeconds[index]
+        return probes.isEmpty ? 0.02 : probes[index]
     }
 
-    private func record(_ url: URL) {
-        lock.lock(); requests.append(url.absoluteString); lock.unlock()
+    func download(_ url: URL, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+        enter(upload: false)
+        defer { leave() }
+        var total: Int64 = 0
+        for _ in 0..<ticks {
+            try Task.checkCancellation()
+            total += bytesPerTick
+            onBytes(bytesPerTick)
+            await Task.yield()
+        }
+        return total
+    }
+
+    func upload(_ url: URL, chunkBytes: Int, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+        enter(upload: true)
+        defer { leave() }
+        var total: Int64 = 0
+        for _ in 0..<ticks {
+            try Task.checkCancellation()
+            total += bytesPerTick
+            onBytes(bytesPerTick)
+            await Task.yield()
+        }
+        return total
+    }
+
+    func probe(_ url: URL) async throws -> Double {
+        nextProbe()
+    }
+
+    func fetch(_ url: URL) async throws -> Data {
+        Data((traceText ?? "").utf8)
     }
 }
 
-final class SpeedTestTests: XCTestCase {
-
-    private func plan(_ backend: SpeedTestBackend = .cloudflare) -> SpeedTestPlan {
-        SpeedTestPlan(backend: backend, downloadSeconds: 1, uploadSeconds: 1,
-                      latencyProbes: 3, uploadChunkBytes: 1_000_000)
-    }
-
-    // MARK: Meter
-
-    func testMeterSeparatesInstantaneousFromAverage() {
-        var meter = SpeedMeter(startedAt: 0)
-
-        // 1 MB in the first quarter second, 2 MB in the next.
-        let first = meter.record(totalBytes: 1_000_000, at: 0.25)
-        XCTAssertEqual(first.instant, 32)
-        XCTAssertEqual(first.average, 32)
-
-        let second = meter.record(totalBytes: 3_000_000, at: 0.5)
-        XCTAssertEqual(second.instant, 48, "the window covers both intervals, not just the last")
-        XCTAssertEqual(second.average, 48, "the average covers the whole phase")
-        XCTAssertEqual(meter.peak, 48, "the peak is the highest windowed reading, not the first")
-        XCTAssertEqual(meter.bytes, 3_000_000)
-    }
-
-    func testBufferedFirstBurstDoesNotInventAPeak() {
-        // 20 MB arriving after 0.002 s is the socket flushing a buffer, not 80 Gbps.
-        var meter = SpeedMeter(startedAt: 0)
-        let burst = meter.record(totalBytes: 20_000_000, at: 0.002)
-        XCTAssertEqual(burst.instant, 0, "a span shorter than the minimum measures nothing")
-
-        // Once a quarter second of traffic exists the reading becomes real.
-        let settled = meter.record(totalBytes: 21_000_000, at: 0.3)
-        XCTAssertEqual(settled.instant, 560)
-        XCTAssertLessThan(meter.peak, 100_000, "the sanity ceiling holds")
-    }
-
-    func testMeterIgnoresZeroTimeAndZeroBytes() {
-        var meter = SpeedMeter(startedAt: 1)
-        XCTAssertEqual(meter.record(totalBytes: 0, at: 1).instant, 0)
-        XCTAssertEqual(SpeedMeter.mbps(bytes: 1_000, seconds: 0), 0)
-        XCTAssertEqual(SpeedMeter.mbps(bytes: 25_000_000, seconds: 3), 66.7)
-    }
-
-    // MARK: Endpoints per backend
-
-    func testCloudflareURLs() {
-        let backend = SpeedTestBackend.cloudflare
-        XCTAssertEqual(SpeedTestRunner.downloadURL(backend: backend, chunkBytes: 50_000_000).absoluteString,
-                       "https://speed.cloudflare.com/__down?bytes=50000000")
-        XCTAssertEqual(SpeedTestRunner.uploadURL(backend: backend).absoluteString,
-                       "https://speed.cloudflare.com/__up")
-        XCTAssertEqual(SpeedTestRunner.latencyURL(backend: backend).absoluteString,
-                       "https://speed.cloudflare.com/__down?bytes=0")
-        XCTAssertEqual(SpeedTestRunner.traceURL(backend: backend).absoluteString,
-                       "https://www.cloudflare.com/cdn-cgi/trace")
-    }
-
-    func testLibreSpeedURLs() {
-        let backend = SpeedTestBackend.clouviderFrankfurt
-        XCTAssertEqual(SpeedTestRunner.downloadURL(backend: backend, chunkBytes: 50_000_000).absoluteString,
-                       "https://fra.speedtest.clouvider.net/backend/garbage.php?ckSize=50")
-        XCTAssertEqual(SpeedTestRunner.uploadURL(backend: backend).absoluteString,
-                       "https://fra.speedtest.clouvider.net/backend/empty.php")
-        XCTAssertEqual(SpeedTestRunner.latencyURL(backend: backend).absoluteString,
-                       "https://fra.speedtest.clouvider.net/backend/empty.php")
-    }
-
-    func testEveryCatalogBackendIsHTTPS() {
-        for backend in SpeedTestBackend.catalog {
-            XCTAssertEqual(backend.baseURL.scheme, "https",
-                           "\(backend.id) must stay on TLS: App Transport Security forbids plain HTTP")
-        }
-    }
-
-    // MARK: Run
-
-    func testRunStreamsSamplesAndReportsPeaks() async throws {
-        let clock = FakeClock()
-        // 2 MB every 0.25 s = 64 Mbps instant, steady; upload half that.
-        let download = Array(repeating: ScriptedTransport.Step(bytes: 2_000_000, seconds: 0.25), count: 8)
-        let upload = Array(repeating: ScriptedTransport.Step(bytes: 1_000_000, seconds: 0.25), count: 4)
-        let transport = ScriptedTransport(clock: clock, download: download, upload: upload)
-
-        let recorder = EventRecorder()
-        let runner = SpeedTestRunner(transport: transport, plan: plan(), clock: { clock.now }, sampleInterval: 0.2)
-        let result = try await runner.run { recorder.add($0) }
-
-        let events = recorder.events
-        let phases = events.compactMap { event -> SpeedTestPhase? in
-            if case .phase(let phase) = event { return phase }
-            return nil
-        }
-        XCTAssertEqual(phases.first, .connecting)
-        XCTAssertEqual(phases.last, .done)
-        XCTAssertTrue(phases.contains(.latency))
-        XCTAssertTrue(phases.contains(.download))
-        XCTAssertTrue(phases.contains(.upload))
-
-        let samples = events.compactMap { event -> SpeedSample? in
-            if case .sample(let sample) = event { return sample }
-            return nil
-        }
-        XCTAssertGreaterThanOrEqual(samples.count, 4, "the panel needs a live reading every 200 ms")
-        XCTAssertTrue(samples.contains { $0.phase == .download })
-        XCTAssertTrue(samples.contains { $0.phase == .upload })
-
-        XCTAssertEqual(result.downloadMbps, 64)
-        XCTAssertEqual(result.downloadPeakMbps, 64)
-        XCTAssertEqual(result.uploadMbps, 32)
-        XCTAssertEqual(result.downloadBytes, 16_000_000)
-        XCTAssertEqual(result.uploadBytes, 4_000_000)
-        XCTAssertEqual(result.server.colo, "FRA")
-        XCTAssertEqual(result.server.display, "Cloudflare · Frankfurt (FRA) · DE")
-    }
-
-    func testLatencyUsesTheFastestProbe() async throws {
-        let clock = FakeClock()
-        let transport = ScriptedTransport(clock: clock,
-                                          download: [.init(bytes: 1_000_000, seconds: 0.25)],
-                                          upload: [.init(bytes: 1_000_000, seconds: 0.25)],
-                                          probes: [0.04, 0.011, 0.03])
-
-        let result = try await SpeedTestRunner(transport: transport, plan: plan(), clock: { clock.now }).run()
-
-        XCTAssertEqual(result.latencyMs, 11)
-    }
-
-    func testLibreSpeedServerUsesTheCatalogLocation() async throws {
-        let clock = FakeClock()
-        let transport = ScriptedTransport(clock: clock,
-                                          download: [.init(bytes: 1_000_000, seconds: 0.25)],
-                                          upload: [.init(bytes: 1_000_000, seconds: 0.25)])
-
-        let result = try await SpeedTestRunner(transport: transport,
-                                               plan: plan(.clouviderFrankfurt),
-                                               clock: { clock.now }).run()
-
-        XCTAssertEqual(result.server.display, "Clouvider · Frankfurt, Germany")
-        XCTAssertEqual(result.backendID, "clouvider-fra")
-    }
-
-    func testSilentTransportIsAnError() async {
-        let clock = FakeClock()
-        let transport = ScriptedTransport(clock: clock)
-
-        do {
-            _ = try await SpeedTestRunner(transport: transport, plan: plan(), clock: { clock.now }).run()
-            XCTFail("a run that moved no bytes must not report numbers")
-        } catch {
-            XCTAssertEqual(error as? SpeedTestError, .noTraffic)
-        }
-    }
-
-    func testCloudfareColoMapsToACity() {
-        XCTAssertEqual(SpeedTestRunner.city(forColo: "FRA"), "Frankfurt")
-        XCTAssertEqual(SpeedTestRunner.city(forColo: "ams"), "Amsterdam")
-        XCTAssertEqual(SpeedTestRunner.city(forColo: "XYZ"), "XYZ", "unknown codes still show")
-        XCTAssertEqual(SpeedTestRunner.city(forColo: nil), "")
-    }
-}
-
-/// Collects events in order; the runner emits synchronously.
-final class EventRecorder: @unchecked Sendable {
+/// Collects events from a stream on the test side.
+final class EventBox: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [SpeedTestEvent] = []
 
@@ -267,5 +112,199 @@ final class EventRecorder: @unchecked Sendable {
 
     var events: [SpeedTestEvent] {
         lock.lock(); defer { lock.unlock() }; return items
+    }
+}
+
+final class SpeedTestTests: XCTestCase {
+
+    private func options(_ backend: SpeedTestBackend = .cloudflare,
+                         direction: SpeedTestDirection = .both,
+                         parallel: Int = 2,
+                         duration: Double = 0.3) -> SpeedTestOptions {
+        SpeedTestOptions(backend: backend,
+                         duration: duration,
+                         parallelDownload: parallel,
+                         parallelUpload: parallel,
+                         direction: direction,
+                         latencyProbes: 5,
+                         loadProbeInterval: 5,
+                         sampleInterval: 0.01,
+                         window: 0.2,
+                         smoothing: 0.5,
+                         downloadChunkBytes: 10_000_000,
+                         uploadChunkBytes: 1_000_000)
+    }
+
+    private func run(_ options: SpeedTestOptions,
+                     link: FakeLink) async throws -> (result: SpeedTestResult, events: [SpeedTestEvent]) {
+        let clock = SteppingClock()
+        let engine = SpeedTestEngine(link: link, clock: { clock.now() })
+        let box = EventBox()
+        var finished: SpeedTestResult?
+        for try await event in engine.run(options) {
+            box.add(event)
+            if case .finished(let result) = event { finished = result }
+        }
+        return (try XCTUnwrap(finished), box.events)
+    }
+
+    // MARK: RateSampler
+
+    func testSamplerMeasuresOverAWindowAndSmoothsTheNeedle() {
+        var sampler = RateSampler(window: 0.5, smoothing: 0.5)
+        _ = sampler.record(totalBytes: 0, at: 0)   // the phase starts with no bytes
+
+        let first = sampler.record(totalBytes: 1_000_000, at: 0.25)
+        XCTAssertEqual(first.instant, 32, "1 MB in 250 ms")
+        XCTAssertEqual(first.smoothed, 32, "the first reading seeds the smoothing")
+        XCTAssertEqual(first.average, 32)
+
+        let second = sampler.record(totalBytes: 3_000_000, at: 0.5)
+        XCTAssertEqual(second.instant, 48, "the 0.5 s window covers both intervals")
+        XCTAssertEqual(second.smoothed, 40, "40 = 32 + 0.5 × (48 − 32)")
+        XCTAssertEqual(second.average, 48)
+        XCTAssertEqual(second.peak, 48)
+    }
+
+    func testSamplerIgnoresASpanTooShortToMeasure() {
+        var sampler = RateSampler(window: 0.5, smoothing: 0.35)
+        let reading = sampler.record(totalBytes: 20_000_000, at: 0.001)
+        XCTAssertEqual(reading.instant, 0, "a buffered burst must not invent a peak")
+        XCTAssertEqual(reading.peak, 0)
+    }
+
+    // MARK: Maths
+
+    func testStabilityIsZeroToOneHundred() {
+        XCTAssertEqual(SpeedMath.stability([100, 100, 100, 100]), 100)
+        XCTAssertLessThan(SpeedMath.stability([100, 10, 90, 20]), 70)
+        XCTAssertEqual(SpeedMath.stability([100]), 0, "one reading is not a series")
+    }
+
+    func testJitterIsMeanAbsoluteDifferenceBetweenProbes() {
+        XCTAssertEqual(SpeedMath.jitter([10, 20, 30]), 10)
+        XCTAssertEqual(SpeedMath.jitter([10, 30, 30]), 10)
+        XCTAssertEqual(SpeedMath.jitter([10]), 0)
+        XCTAssertEqual(SpeedMath.median([30, 10, 20]), 20)
+        XCTAssertEqual(SpeedMath.median([5, 1, 3, 9]), 5)
+    }
+
+    // MARK: Endpoints
+
+    func testEndpointURLsPerBackend() {
+        XCTAssertEqual(SpeedTestEngine.downloadURL(backend: .cloudflare, chunkBytes: 50_000_000).absoluteString,
+                       "https://speed.cloudflare.com/__down?bytes=50000000")
+        XCTAssertEqual(SpeedTestEngine.downloadURL(backend: .clouviderFrankfurt, chunkBytes: 50_000_000).absoluteString,
+                       "https://fra.speedtest.clouvider.net/backend/garbage.php?ckSize=50")
+        XCTAssertEqual(SpeedTestEngine.uploadURL(backend: .clouviderFrankfurt).absoluteString,
+                       "https://fra.speedtest.clouvider.net/backend/empty.php")
+        XCTAssertEqual(SpeedTestEngine.latencyURL(backend: .cloudflare).absoluteString,
+                       "https://speed.cloudflare.com/__down?bytes=0")
+        XCTAssertEqual(SpeedTestEngine.traceURL(backend: .cloudflare).absoluteString,
+                       "https://www.cloudflare.com/cdn-cgi/trace")
+    }
+
+    func testEveryCatalogBackendIsHTTPS() {
+        for backend in SpeedTestBackend.catalog {
+            XCTAssertEqual(backend.baseURL.scheme, "https", "\(backend.id) must stay on TLS")
+        }
+    }
+
+    func testCustomBackendRequiresHTTPS() {
+        XCTAssertNotNil(SpeedTestBackend.custom(URL(string: "https://speed.example.org/backend/")!))
+        XCTAssertEqual(SpeedTestBackend.custom(URL(string: "https://speed.example.org/backend/")!)?.baseURL.absoluteString,
+                       "https://speed.example.org/backend", "a trailing slash is trimmed")
+        XCTAssertNil(SpeedTestBackend.custom(URL(string: "http://speed.example.org/backend")!),
+                     "cleartext would need an ATS exception")
+        XCTAssertNil(SpeedTestBackend.custom(URL(string: "ftp://example.org")!))
+    }
+
+    func testColoMapsToCity() {
+        XCTAssertEqual(SpeedTestEngine.city(forColo: "FRA"), "Frankfurt")
+        XCTAssertEqual(SpeedTestEngine.city(forColo: "XYZ"), "XYZ")
+        XCTAssertEqual(SpeedTestEngine.city(forColo: nil), "")
+    }
+
+    // MARK: Engine
+
+    func testEngineAggregatesParallelStreamsAndReportsTheServer() async throws {
+        let link = FakeLink()
+        let outcome = try await run(options(), link: link)
+
+        // 2 workers × 4 ticks × 1 MB each, in both directions.
+        XCTAssertEqual(outcome.result.downloadBytes, 8_000_000)
+        XCTAssertEqual(outcome.result.uploadBytes, 8_000_000)
+        XCTAssertEqual(link.downloadCallCount, 2, "parallelDownload workers must be opened")
+        XCTAssertEqual(link.uploadCallCount, 2)
+        XCTAssertGreaterThan(link.peakConcurrency, 1, "workers must overlap in time")
+
+        XCTAssertEqual(outcome.result.server.colo, "FRA")
+        XCTAssertEqual(outcome.result.server.display, "Cloudflare · Frankfurt (FRA) · DE")
+        XCTAssertEqual(outcome.result.direction, .both)
+        XCTAssertEqual(outcome.result.parallelStreams, 2)
+        XCTAssertGreaterThan(outcome.result.downloadMbps, 0)
+        XCTAssertGreaterThanOrEqual(outcome.result.stabilityPercent, 0)
+        XCTAssertLessThanOrEqual(outcome.result.stabilityPercent, 100)
+
+        // 10, 20, 30, 20, 20 ms → median 20 ms; jitter = mean of |10|, |10|, |10|, |0| = 7.5 ms.
+        XCTAssertEqual(outcome.result.latencyIdleMs, 20)
+        XCTAssertEqual(outcome.result.jitterMs, 7.5)
+    }
+
+    func testEngineStreamsUpdatesWhileADirectionRuns() async throws {
+        let outcome = try await run(options(), link: FakeLink())
+
+        let updates = outcome.events.compactMap { event -> SpeedTestUpdate? in
+            if case .update(let update) = event { return update }
+            return nil
+        }
+        let stages = updates.map(\.stage)
+        XCTAssertTrue(stages.contains(.latency))
+        XCTAssertTrue(stages.contains(.download))
+        XCTAssertTrue(stages.contains(.upload))
+        XCTAssertTrue(updates.contains { $0.stage == .download && $0.bytes > 0 }, "live byte counts must flow")
+        XCTAssertTrue(updates.contains { $0.smoothedMbps > 0 }, "the needle needs a smoothed value")
+        let servers = outcome.events.compactMap { event -> SpeedTestServer? in
+            if case .server(let server) = event { return server }
+            return nil
+        }
+        XCTAssertEqual(servers.first?.name, "Cloudflare")
+    }
+
+    func testLatencyIsProbedWhileTheLineIsLoaded() async throws {
+        let outcome = try await run(options(), link: FakeLink())
+        XCTAssertNotNil(outcome.result.latencyLoadedMs, "a probe must run during the load phase")
+        XCTAssertNotNil(outcome.result.bufferbloatMs)
+    }
+
+    func testUploadOnlySkipsDownload() async throws {
+        let link = FakeLink()
+        let outcome = try await run(options(direction: .uploadOnly), link: link)
+
+        XCTAssertEqual(link.downloadCallCount, 0)
+        XCTAssertEqual(link.uploadCallCount, 2)
+        XCTAssertEqual(outcome.result.downloadBytes, 0)
+        XCTAssertEqual(outcome.result.downloadMbps, 0)
+        XCTAssertGreaterThan(outcome.result.uploadBytes, 0)
+        XCTAssertEqual(outcome.result.parallelStreams, 2)
+    }
+
+    func testDownloadOnlySkipsUpload() async throws {
+        let link = FakeLink()
+        let outcome = try await run(options(direction: .downloadOnly), link: link)
+
+        XCTAssertEqual(link.uploadCallCount, 0)
+        XCTAssertGreaterThan(outcome.result.downloadBytes, 0)
+        XCTAssertEqual(outcome.result.uploadBytes, 0)
+    }
+
+    func testSilentLinkIsAnErrorNotAZero() async {
+        let link = FakeLink(ticks: 0)
+        do {
+            _ = try await run(options(), link: link)
+            XCTFail("a run that moved no bytes must not report numbers")
+        } catch {
+            XCTAssertEqual(error as? SpeedTestError, .noTraffic)
+        }
     }
 }

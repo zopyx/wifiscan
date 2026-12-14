@@ -1,44 +1,59 @@
 import SwiftUI
 import AirScanCore
 
-/// Download/upload/latency against a public speed test backend.
-///
-/// The only part of AirScan that talks to a server, so it runs for a fixed span
-/// the user chooses, streams a reading every 200 ms into a tachometer, and names
-/// the server it measured against.
+/// Speed test page: a sampling engine in the background, a needle and a live chart
+/// in front, plus the options that actually change what is measured — server,
+/// duration, parallel streams and direction.
 struct SpeedTestView: View {
-    /// Snapshot seam: fixed numbers render the finished state without a network call.
+    /// Snapshot seam: a fixed result and a fixed reading series, no network call.
     var preview: SpeedTestResult? = nil
-    var previewSamples: [SpeedSample] = []
+    var previewUpdates: [SpeedTestUpdate] = []
 
-    @State private var backend: SpeedTestBackend = .cloudflare
-    @State private var duration: Double = 15
-    @State private var phase: SpeedTestPhase = .idle
-    @State private var server: SpeedTestServer?
-    @State private var samples: [SpeedSample] = []
+    @State private var options = SpeedTestOptions()
+    @State private var current = SpeedTestUpdate.idle
+    @State private var updates: [SpeedTestUpdate] = []
     @State private var result: SpeedTestResult?
+    @State private var server: SpeedTestServer?
     @State private var failure: String?
     @State private var running = false
     @State private var job: Task<Void, Never>?
+    @State private var showOptions: Bool
     @State private var picker: PickerKind?
+    @State private var customURL = ""
+    @State private var customError: String?
+
+    init(preview: SpeedTestResult? = nil,
+         previewUpdates: [SpeedTestUpdate] = [],
+         showsOptions: Bool = false) {
+        self.preview = preview
+        self.previewUpdates = previewUpdates
+        _showOptions = State(initialValue: showsOptions)
+    }
 
     private var shownResult: SpeedTestResult? { preview ?? result }
-    private var shownSamples: [SpeedSample] { preview != nil ? previewSamples : samples }
-    private var shownPhase: SpeedTestPhase { preview != nil ? .done : phase }
+    private var series: [SpeedTestUpdate] { preview != nil ? previewUpdates : updates }
+
+    private var shownStage: SpeedTestStage {
+        if preview != nil { return .finished }
+        if result != nil, !running { return .finished }
+        return current.stage
+    }
+
     private var shownServer: SpeedTestServer? { preview?.server ?? server }
 
-    /// The needle follows the active phase; when idle or finished it rests on the
-    /// number the user cares about, the download average.
+    /// While a direction runs the needle follows the smoothed rate; at rest it shows
+    /// the average that was actually achieved.
     private var needleValue: Double {
-        if let last = shownSamples.last, shownPhase == .download || shownPhase == .upload {
-            return last.mbps
+        if let preview { return preview.downloadMbps }
+        if running, current.stage == .download || current.stage == .upload {
+            return current.smoothedMbps
         }
-        return shownResult?.downloadMbps ?? shownSamples.last?.mbps ?? 0
+        return result?.downloadMbps ?? (current.stage == .upload ? current.averageMbps : 0)
     }
 
     private var peakValue: Double {
         max(shownResult?.downloadPeakMbps ?? 0,
-            shownSamples.map(\.peak).max() ?? 0,
+            series.map(\.peakMbps).max() ?? 0,
             needleValue)
     }
 
@@ -51,10 +66,10 @@ struct SpeedTestView: View {
     }
 
     private var gaugeLabel: String {
-        switch shownPhase {
+        switch shownStage {
         case .upload: return "Upload"
         case .download: return "Download"
-        case .done: return "Download average"
+        case .finished: return "Average"
         case .latency, .connecting: return "Connecting"
         case .idle: return "Mbps"
         }
@@ -64,19 +79,21 @@ struct SpeedTestView: View {
         ZStack {
             AppBackground()
 
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 header
-                HStack(alignment: .top, spacing: 22) {
+                HStack(alignment: .top, spacing: 20) {
                     gauge
-                    side
+                    metrics
                 }
+                chart
+                if showOptions { optionsPanel }
                 Spacer(minLength: 0)
-                notes
+                if !showOptions { notes }
                 footer
             }
             .padding(.horizontal, 26)
             .padding(.top, 18)
-            .padding(.bottom, 20)
+            .padding(.bottom, 18)
         }
         .environment(\.colorScheme, .dark)
         .onDisappear { job?.cancel() }
@@ -85,12 +102,12 @@ struct SpeedTestView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Speed test")
                     .font(.display(24, .bold))
                     .foregroundStyle(Palette.text)
-                Text(shownServer?.display ?? "Not measured yet — pick a server and start")
+                Text(shownServer?.display ?? "Not measured yet — \(Int(options.duration)) s per direction · \(options.parallelDownload) streams")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Palette.textTertiary)
                     .lineLimit(1)
@@ -98,99 +115,89 @@ struct SpeedTestView: View {
 
             Spacer(minLength: 8)
 
-            serverPicker
-            durationPicker
-        }
-    }
-
-    private var serverPicker: some View {
-        // Not a `Menu`: AppKit-backed controls rasterise as yellow blocks in the
-        // snapshot harness, so the list is drawn with Text rows instead.
-        Button {
-            picker = picker == .server ? nil : .server
-        } label: {
-            chip(symbol: "server.rack", title: backend.name, detail: backend.location)
-        }
-        .buttonStyle(.plain)
-        .disabled(running)
-        .help("Choose the speed test server")
-        .overlay(alignment: .topTrailing) {
-            if picker == .server {
-                optionList(SpeedTestBackend.catalog.map { ($0.id, $0.name, $0.location, $0 == backend) }) { id in
-                    if let found = SpeedTestBackend.backend(id: id) { backend = found }
-                    picker = nil
-                }
+            Button {
+                picker = picker == .server ? nil : .server
+            } label: {
+                chip(symbol: "server.rack", title: options.backend.name, detail: "server")
             }
-        }
-    }
+            .buttonStyle(.plain)
+            .disabled(running)
+            .overlay(alignment: .topTrailing) { serverMenu }
 
-    private var durationPicker: some View {
-        Button {
-            picker = picker == .duration ? nil : .duration
-        } label: {
-            chip(symbol: "timer", title: "\(Int(duration)) s", detail: "per direction")
-        }
-        .buttonStyle(.plain)
-        .disabled(running)
-        .help("How long each direction is measured")
-        .overlay(alignment: .topTrailing) {
-            if picker == .duration {
-                optionList([8.0, 15, 30].map { (String(Int($0)), "\(Int($0)) seconds", "per direction", $0 == duration) }) { id in
-                    if let value = Double(id) { duration = value }
-                    picker = nil
-                }
+            Button {
+                showOptions.toggle()
+                picker = nil
+            } label: {
+                chip(symbol: "slider.horizontal.3", title: "Options", detail: showOptions ? "shown" : "hidden")
             }
+            .buttonStyle(.plain)
         }
     }
 
-    /// Rows of a dropped-down list, drawn rather than handed to AppKit.
-    private func optionList(_ options: [(id: String, title: String, detail: String, selected: Bool)],
-                            onPick: @escaping (String) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(options, id: \.id) { option in
-                Button {
-                    onPick(option.id)
-                } label: {
-                    HStack(spacing: 7) {
-                        Image(systemName: option.selected ? "checkmark" : "circle")
-                            .font(.system(size: 8.5, weight: .bold))
-                            .foregroundStyle(option.selected ? Palette.mint : Palette.textTertiary.opacity(0.5))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(option.title)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(Palette.text)
-                            if option.detail != "per direction" {
-                                Text(option.detail)
-                                    .font(.mono(9, .medium))
-                                    .foregroundStyle(Palette.textTertiary)
-                            }
-                        }
-                        Spacer(minLength: 10)
+    @ViewBuilder
+    private var serverMenu: some View {
+        if picker == .server {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(SpeedTestBackend.catalog) { candidate in
+                    row(title: candidate.name, detail: candidate.location, selected: candidate == options.backend) {
+                        options.backend = candidate
+                        picker = nil
                     }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 6)
-                    .frame(minWidth: 214, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(option.selected ? Palette.surfaceHover : Color.clear)
-                    )
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                divider
+                TextField("https://speed.example.org/backend", text: $customURL)
+                    .textFieldStyle(.plain)
+                    .font(.mono(10, .medium))
+                    .foregroundStyle(Palette.text)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(Palette.surface))
+                    .onSubmit { applyCustomServer() }
+                HStack(spacing: 6) {
+                    Button("Use custom server") { applyCustomServer() }
+                        .buttonStyle(GhostButtonStyle(tint: Palette.mint))
+                    if let customError {
+                        Text(customError)
+                            .font(.mono(8.5, .medium))
+                            .foregroundStyle(Palette.rose)
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
             }
+            .padding(5)
+            .frame(width: 300, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.ink.opacity(0.97)))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
+            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+            .offset(y: 34)
+            .zIndex(10)
         }
-        .padding(5)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Palette.ink.opacity(0.97))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
-        .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
-        .offset(y: 34)
-        .zIndex(10)
+    }
+
+    private var divider: some View {
+        Rectangle().fill(Palette.hairlineSoft).frame(height: 1).padding(.vertical, 3)
+    }
+
+    private func row(title: String, detail: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: selected ? "checkmark" : "circle")
+                    .font(.system(size: 8.5, weight: .bold))
+                    .foregroundStyle(selected ? Palette.mint : Palette.textTertiary.opacity(0.5))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.text)
+                    Text(detail).font(.mono(9, .medium)).foregroundStyle(Palette.textTertiary)
+                }
+                Spacer(minLength: 10)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(selected ? Palette.surfaceHover : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func chip(symbol: String, title: String, detail: String) -> some View {
@@ -204,18 +211,11 @@ struct SpeedTestView: View {
             Text(detail)
                 .font(.mono(9.5, .medium))
                 .foregroundStyle(Palette.textTertiary)
-                .lineLimit(1)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Palette.surfaceStrong)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Palette.hairline, lineWidth: 1)
-        )
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.surfaceStrong))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
     }
 
     // MARK: Gauge
@@ -225,26 +225,28 @@ struct SpeedTestView: View {
                    peak: peakValue,
                    scale: gaugeScale,
                    label: gaugeLabel,
-                   phase: shownPhase)
+                   progress: shownStage == .download || shownStage == .upload ? current.fraction : 0,
+                   phase: shownStage)
             .frame(width: 330, height: 268)
+            .animation(.easeOut(duration: 0.22), value: needleValue)
     }
 
-    // MARK: Side column
+    // MARK: Metrics
 
-    private var side: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            statRow("Download", value: shownResult.map { format($0.downloadMbps) } ?? live(.download), unit: "Mbps",
-                    detail: shownResult.map { "peak \(format($0.downloadPeakMbps))" } ?? peakDetail(.download),
-                    tint: Palette.cyan)
-            statRow("Upload", value: shownResult.map { format($0.uploadMbps) } ?? live(.upload), unit: "Mbps",
-                    detail: shownResult.map { "peak \(format($0.uploadPeakMbps))" } ?? peakDetail(.upload),
-                    tint: Palette.violet)
-            statRow("Latency", value: shownResult.map { format($0.latencyMs) } ?? "—", unit: "ms",
-                    detail: shownResult == nil ? "fastest of five probes" : "against \(shownServer?.colo ?? "the edge")",
-                    tint: Palette.mint)
-
-            sparkline
-
+    private var metrics: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                stat("Download", value: downloadValue, unit: "Mbps",
+                     detail: "peak \(format(downloadPeak))", tint: Palette.cyan)
+                stat("Upload", value: uploadValue, unit: "Mbps",
+                     detail: "peak \(format(uploadPeak))", tint: Palette.violet)
+            }
+            HStack(spacing: 10) {
+                stat("Latency", value: idleLatencyValue, unit: "ms",
+                     detail: latencyDetail, tint: Palette.mint)
+                stat("Under load", value: loadedLatencyValue, unit: "ms",
+                     detail: loadedDetail, tint: Palette.amber)
+            }
             if let failure {
                 Text(failure)
                     .font(.system(size: 10.5, weight: .medium))
@@ -256,19 +258,16 @@ struct SpeedTestView: View {
                     .foregroundStyle(Palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("Each direction runs for \(Int(duration)) s so the line settles and the reading stops climbing. Nothing about you is sent.")
+                Text("\(options.parallelDownload) downloads and \(options.parallelUpload) uploads in parallel, \(Int(options.duration)) s each. A separate probe measures how much latency the load adds.")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(Palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            Spacer(minLength: 0)
         }
-        .frame(maxWidth: 420, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func statRow(_ label: String, value: String, unit: String,
-                         detail: String, tint: Color) -> some View {
+    private func stat(_ label: String, value: String, unit: String, detail: String, tint: Color) -> some View {
         GlassCard(padding: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
@@ -276,18 +275,17 @@ struct SpeedTestView: View {
                     .foregroundStyle(Palette.textTertiary)
                     .textCase(.uppercase)
                     .kerning(0.5)
-                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(value)
                         .font(.display(26, .bold))
                         .foregroundStyle(tint)
-                        .contentTransition(.numericText())
                         .monospacedDigit()
                     Text(unit)
                         .font(.mono(9.5, .medium))
                         .foregroundStyle(Palette.textTertiary)
                     Spacer(minLength: 4)
                     Text(detail)
-                        .font(.mono(9.5, .medium))
+                        .font(.mono(9, .medium))
                         .foregroundStyle(Palette.textTertiary)
                         .lineLimit(1)
                 }
@@ -296,42 +294,204 @@ struct SpeedTestView: View {
         }
     }
 
-    private var sparkline: some View {
-        let points = shownSamples.suffix(80).map(\.mbps)
-        return Canvas { context, size in
-            guard points.count > 1 else { return }
-            let peak = max(points.max() ?? 1, 1)
-            var path = Path()
-            for (index, value) in points.enumerated() {
-                let x = size.width * CGFloat(index) / CGFloat(max(1, points.count - 1))
-                let y = size.height - (size.height * CGFloat(value / peak))
-                if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
-                else { path.addLine(to: CGPoint(x: x, y: y)) }
-            }
-            context.stroke(path, with: .color(Palette.cyan.opacity(0.85)), lineWidth: 1.5)
+    // MARK: Values
+
+    private var downloadValue: String {
+        if let shownResult { return format(shownResult.downloadMbps) }
+        guard current.stage == .download || current.stage == .upload else { return "—" }
+        return format(current.stage == .download ? current.averageMbps : (result?.downloadMbps ?? current.averageMbps))
+    }
+
+    private var uploadValue: String {
+        if let shownResult { return format(shownResult.uploadMbps) }
+        guard current.stage == .upload else { return "—" }
+        return format(current.averageMbps)
+    }
+
+    private var downloadPeak: Double {
+        shownResult?.downloadPeakMbps ?? (current.stage == .download ? current.peakMbps : 0)
+    }
+
+    private var uploadPeak: Double {
+        shownResult?.uploadPeakMbps ?? (current.stage == .upload ? current.peakMbps : 0)
+    }
+
+    private var idleLatencyValue: String {
+        if let shownResult { return format(shownResult.latencyIdleMs) }
+        if let value = current.idleLatencyMs { return format(value) }
+        return "—"
+    }
+
+    private var latencyDetail: String {
+        if let shownResult { return "jitter \(format(shownResult.jitterMs)) ms" }
+        return "median of \(options.latencyProbes) probes"
+    }
+
+    private var loadedLatencyValue: String {
+        if let shownResult, let loaded = shownResult.latencyLoadedMs { return format(loaded) }
+        if let loaded = current.loadedLatencyMs { return format(loaded) }
+        return "—"
+    }
+
+    private var loadedDetail: String {
+        if let shownResult, let bloat = shownResult.bufferbloatMs {
+            return "bufferbloat +\(format(bloat)) ms"
         }
-        .frame(height: 34)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Palette.surface)
-        )
-        .overlay(alignment: .topLeading) {
-            Text(shownSamples.isEmpty ? "live readings appear here" : "last \(min(80, shownSamples.count)) readings")
-                .font(.mono(8.5, .medium))
-                .foregroundStyle(Palette.textTertiary.opacity(0.8))
-                .padding(5)
+        return "probed during the load"
+    }
+
+    private func summary(_ result: SpeedTestResult) -> String {
+        let stamp = result.measuredAt.formatted(date: .omitted, time: .standard)
+        let streams = "\(result.parallelStreams) streams"
+        let stability = "stability \(Int(result.stabilityPercent))%"
+        return "\(result.downloadBytes / 1_000_000) MB down · \(result.uploadBytes / 1_000_000) MB up · \(streams) · \(stability) · \(stamp)"
+    }
+
+    // MARK: Chart
+
+    private var chart: some View {
+        let points = Array(series.suffix(600))
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 10) {
+                Text(points.isEmpty ? "Live rate" : "Last \(points.count) readings · smoothed")
+                    .font(.mono(8.5, .semibold))
+                    .foregroundStyle(Palette.textTertiary)
+                Spacer()
+                legendDot(color: Palette.cyan, label: "Download")
+                legendDot(color: Palette.violet, label: "Upload")
+            }
+            .padding(.horizontal, 2)
+            Canvas { context, size in
+                drawChart(context: context, size: size, points: points)
+            }
+            .frame(height: 118)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.surface))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairlineSoft, lineWidth: 1))
         }
     }
 
-    /// Explains the three numbers the way the user will actually use them.
+    private func legendDot(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(label)
+                .font(.mono(8.5, .medium))
+                .foregroundStyle(Palette.textSecondary)
+        }
+    }
+
+    private func drawChart(context: GraphicsContext, size: CGSize, points: [SpeedTestUpdate]) {
+        guard points.count > 1 else { return }
+        let peak = max(points.map(\.smoothedMbps).max() ?? 1, 1)
+        let inset: CGFloat = 8
+        let width = size.width - inset * 2
+        let height = size.height - inset * 2
+
+        func position(_ index: Int) -> CGPoint {
+            let x = inset + width * CGFloat(index) / CGFloat(points.count - 1)
+            let y = size.height - inset - height * CGFloat(points[index].smoothedMbps / peak)
+            return CGPoint(x: x, y: y)
+        }
+
+        var area = Path()
+        area.move(to: CGPoint(x: inset, y: size.height - inset))
+        for index in points.indices { area.addLine(to: position(index)) }
+        area.addLine(to: CGPoint(x: inset + width, y: size.height - inset))
+        area.closeSubpath()
+        context.fill(area, with: .linearGradient(
+            Gradient(colors: [Palette.cyan.opacity(0.30), Palette.cyan.opacity(0.02)]),
+            startPoint: CGPoint(x: 0, y: inset), endPoint: CGPoint(x: 0, y: size.height - inset)))
+
+        var segment = Path()
+        var previousStage: SpeedTestStage?
+        for index in points.indices {
+            let point = position(index)
+            if points[index].stage != previousStage {
+                if !segment.isEmpty {
+                    context.stroke(segment, with: .color(color(for: previousStage)), lineWidth: 1.8)
+                }
+                segment = Path()
+                segment.move(to: point)
+                previousStage = points[index].stage
+            } else {
+                segment.addLine(to: point)
+            }
+        }
+        if !segment.isEmpty {
+            context.stroke(segment, with: .color(color(for: previousStage)), lineWidth: 1.8)
+        }
+    }
+
+    private func color(for stage: SpeedTestStage?) -> Color {
+        stage == .upload ? Palette.violet : Palette.cyan
+    }
+
+    // MARK: Options
+
+    private var optionsPanel: some View {
+        GlassCard(padding: 14) {
+            VStack(alignment: .leading, spacing: 12) {
+                optionRow("Duration") {
+                    ForEach([5.0, 10, 20], id: \.self) { seconds in
+                        optionChip("\(Int(seconds)) s", selected: options.duration == seconds) {
+                            options.duration = seconds
+                        }
+                    }
+                }
+                optionRow("Parallel streams") {
+                    ForEach([1, 2, 4, 6, 8], id: \.self) { count in
+                        optionChip("\(count)", selected: options.parallelDownload == count) {
+                            options.parallelDownload = count
+                            options.parallelUpload = max(1, count / 2)
+                        }
+                    }
+                }
+                optionRow("Direction") {
+                    ForEach(SpeedTestDirection.allCases) { direction in
+                        optionChip(direction.title, selected: options.direction == direction) {
+                            options.direction = direction
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .disabled(running)
+        .opacity(running ? 0.55 : 1)
+    }
+
+    private func optionRow<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .center, spacing: 12) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Palette.textTertiary)
+                .frame(width: 118, alignment: .leading)
+            HStack(spacing: 6) { content() }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func optionChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(selected ? Palette.ink : Palette.textSecondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(selected ? Palette.cyan : Palette.surfaceStrong))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Explains the numbers the way a user will actually use them.
     private var notes: some View {
         HStack(alignment: .top, spacing: 10) {
-            note(symbol: "waveform.path", tint: Palette.mint, title: "Latency",
-                 body: "Round trip to the server. Above ~50 ms, calls and games feel it before throughput does.")
-            note(symbol: "arrow.down", tint: Palette.cyan, title: "Download",
-                 body: "Sustained over \(Int(duration)) s, so TCP ramp-up is excluded and the figure stops climbing.")
+            note(symbol: "waveform.path", tint: Palette.mint, title: "Latency vs under load",
+                 body: "Idle is the server round trip. The second figure is measured while the line is saturated — the difference is bufferbloat, the lag calls and games feel.")
+            note(symbol: "arrow.down", tint: Palette.cyan, title: "Parallel streams",
+                 body: "One TCP connection rarely fills a modern line; the test opens several at once. Raise the count in Options to see whether a slow result was a per-connection cap.")
             note(symbol: "server.rack", tint: Palette.violet, title: "Server",
-                 body: "Switch the server in the header to separate a slow line from a slow route to one network.")
+                 body: "Pick a different endpoint in the header to separate a slow line from a slow route, or enter your own HTTPS LibreSpeed server.")
         }
     }
 
@@ -374,10 +534,7 @@ struct SpeedTestView: View {
 
             HStack(spacing: 6) {
                 if running {
-                    ProgressView()
-                        .controlSize(.small)
-                        .scaleEffect(0.7)
-                        .frame(width: 12, height: 12)
+                    ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 12, height: 12)
                 }
                 Text(statusText)
                     .font(.system(size: 11, weight: .semibold))
@@ -387,86 +544,94 @@ struct SpeedTestView: View {
             Spacer()
 
             HStack(spacing: 5) {
-                Image(systemName: "lock.shield")
-                    .font(.system(size: 9, weight: .bold))
-                Text("Opt-in · nothing stored")
-                    .font(.mono(9.5, .medium))
+                Image(systemName: "lock.shield").font(.system(size: 9, weight: .bold))
+                Text("Opt-in · nothing stored").font(.mono(9.5, .medium))
             }
             .foregroundStyle(Palette.textTertiary)
         }
     }
 
     private var statusText: String {
-        switch shownPhase {
+        switch shownStage {
         case .idle: return "Ready"
-        case .connecting: return "Contacting \(backend.name)…"
+        case .connecting: return "Contacting \(options.backend.name)…"
         case .latency: return "Measuring latency…"
-        case .download: return "Download · \(elapsedText)"
-        case .upload: return "Upload · \(elapsedText)"
-        case .done: return "Done"
+        case .download: return "Download · \(progressText)"
+        case .upload: return "Upload · \(progressText)"
+        case .finished: return "Done"
         }
     }
 
-    private var elapsedText: String {
-        guard let last = shownSamples.last else { return "0.0 s" }
-        return String(format: "%.1f s of %.0f", last.elapsed, duration)
+    private var progressText: String {
+        String(format: "%.1f of %.0f s", current.elapsed, current.duration)
     }
 
-    private func live(_ phase: SpeedTestPhase) -> String {
-        guard shownPhase == phase, let last = shownSamples.last else { return "—" }
-        return format(last.mbps)
+    private func format(_ value: Double) -> String {
+        value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
     }
 
-    private func peakDetail(_ phase: SpeedTestPhase) -> String {
-        guard shownPhase == phase, let last = shownSamples.last else { return "instantaneous / average" }
-        return "peak \(format(last.peak)) · avg \(format(last.average))"
-    }
+    // MARK: Actions
 
-    private func summary(_ result: SpeedTestResult) -> String {
-        let stamp = result.measuredAt.formatted(date: .omitted, time: .standard)
-        let down = result.downloadBytes / 1_000_000
-        let up = result.uploadBytes / 1_000_000
-        return "\(down) MB down · \(up) MB up · measured \(stamp)"
+    private func applyCustomServer() {
+        guard let url = URL(string: customURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            customError = "not a URL"
+            return
+        }
+        guard let backend = SpeedTestBackend.custom(url) else {
+            customError = "needs https://"
+            return
+        }
+        options.backend = backend
+        customError = nil
+        picker = nil
     }
-
-    // MARK: Run
 
     private func start() {
         guard !running else { return }
         running = true
         failure = nil
         result = nil
-        samples = []
+        updates = []
+        current = .idle
         server = nil
-        phase = .connecting
 
-        let plan = SpeedTestPlan(backend: backend,
-                                 downloadSeconds: duration,
-                                 uploadSeconds: max(6, duration * 0.7))
-
+        let plan = options
         job = Task { @MainActor in
-            let runner = SpeedTestRunner(transport: URLSessionTransport(), plan: plan)
-            let (events, continuation) = AsyncThrowingStream<SpeedTestEvent, Error>.makeStream()
-
-            let work = Task.detached(priority: .userInitiated) {
-                do {
-                    _ = try await runner.run { continuation.yield($0) }
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
-                }
-            }
-
+            let engine = SpeedTestEngine()
             do {
-                for try await event in events { apply(event) }
+                for try await event in engine.run(plan) {
+                    switch event {
+                    case .server(let found):
+                        server = found
+                    case .update(let update):
+                        apply(update)
+                    case .finished(let measured):
+                        result = measured
+                        server = measured.server
+                        current = SpeedTestUpdate(stage: .finished, elapsed: plan.duration,
+                                                  duration: plan.duration, instantMbps: 0,
+                                                  smoothedMbps: measured.downloadMbps,
+                                                  averageMbps: measured.downloadMbps,
+                                                  peakMbps: measured.downloadPeakMbps,
+                                                  loadedLatencyMs: measured.latencyLoadedMs,
+                                                  idleLatencyMs: measured.latencyIdleMs,
+                                                  bytes: measured.downloadBytes)
+                    }
+                }
             } catch is CancellationError {
                 // Stopped by the user: keep whatever was measured.
             } catch {
                 failure = message(for: error)
-                if phase != .done { phase = .idle }
             }
-            work.cancel()
             running = false
+        }
+    }
+
+    private func apply(_ update: SpeedTestUpdate) {
+        current = update
+        if update.stage == .download || update.stage == .upload {
+            updates.append(update)
+            if updates.count > 900 { updates.removeFirst(updates.count - 900) }
         }
     }
 
@@ -474,30 +639,13 @@ struct SpeedTestView: View {
         job?.cancel()
         job = nil
         running = false
-        if result == nil { phase = .idle }
-    }
-
-    private func apply(_ event: SpeedTestEvent) {
-        switch event {
-        case .phase(let next):
-            phase = next
-        case .server(let found):
-            server = found
-        case .sample(let sample):
-            samples.append(sample)
-            if samples.count > 400 { samples.removeFirst(samples.count - 400) }
-        case .result(let measured):
-            result = measured
-            server = measured.server
-            phase = .done
-        }
     }
 
     private func message(for error: Error) -> String {
         if let speedError = error as? SpeedTestError {
             switch speedError {
             case .badStatus(let code):
-                return "The server answered \(code). Try another server in the menu."
+                return "The server answered \(code). Try another server in the header."
             case .noTraffic:
                 return "No data moved — the server is reachable but returned nothing."
             }
@@ -505,15 +653,10 @@ struct SpeedTestView: View {
         let text = (error as NSError).localizedDescription
         return text.isEmpty ? "The test could not finish." : text
     }
-
-    private func format(_ value: Double) -> String {
-        value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
-    }
 }
 
 enum PickerKind: String, Hashable {
     case server
-    case duration
 }
 
 // MARK: - Tachometer
@@ -528,7 +671,9 @@ struct TachoGauge: View {
     var peak: Double
     var scale: Double
     var label: String
-    var phase: SpeedTestPhase
+    /// 0…1 of the current phase, drawn as a thin ring outside the arc.
+    var progress: Double = 0
+    var phase: SpeedTestStage = .idle
 
     private var fraction: Double {
         guard scale > 0 else { return 0 }
@@ -565,8 +710,6 @@ struct TachoGauge: View {
         .offset(y: 6)
     }
 
-    // MARK: Drawing
-
     private let startAngle: Double = 135
     private let sweep: Double = 270
 
@@ -580,37 +723,31 @@ struct TachoGauge: View {
         drawFill(context: context, centre: centre, radius: radius, thickness: thickness)
         drawTicks(context: context, centre: centre, radius: radius, thickness: thickness)
         drawPeak(context: context, centre: centre, radius: radius, thickness: thickness)
+        drawProgress(context: context, centre: centre, radius: radius, thickness: thickness)
         drawNeedle(context: context, centre: centre, radius: radius)
     }
 
     private func drawTrack(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
         var track = Path()
-        track.addArc(center: centre,
-                     radius: radius,
+        track.addArc(center: centre, radius: radius,
                      startAngle: .degrees(startAngle),
-                     endAngle: .degrees(startAngle + sweep),
-                     clockwise: false)
-        let style = StrokeStyle(lineWidth: thickness, lineCap: .round)
-        context.stroke(track, with: .color(.white.opacity(0.075)), style: style)
+                     endAngle: .degrees(startAngle + sweep), clockwise: false)
+        context.stroke(track, with: .color(.white.opacity(0.075)),
+                       style: StrokeStyle(lineWidth: thickness, lineCap: .round))
     }
 
     private func drawFill(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
         guard fraction > 0.001 else { return }
         let endAngle = startAngle + sweep * fraction
         var filled = Path()
-        filled.addArc(center: centre,
-                      radius: radius,
+        filled.addArc(center: centre, radius: radius,
                       startAngle: .degrees(startAngle),
-                      endAngle: .degrees(endAngle),
-                      clockwise: false)
-
+                      endAngle: .degrees(endAngle), clockwise: false)
         let start = point(centre: centre, radius: radius, degrees: startAngle)
         let end = point(centre: centre, radius: radius, degrees: endAngle)
-        let shading = Gradient(colors: [Palette.cyan, Palette.mint])
-        let style = StrokeStyle(lineWidth: thickness, lineCap: .round)
-        context.stroke(filled,
-                       with: .linearGradient(shading, startPoint: start, endPoint: end),
-                       style: style)
+        let shading = Gradient(colors: phase == .upload ? [Palette.violet, Palette.indigo] : [Palette.cyan, Palette.mint])
+        context.stroke(filled, with: .linearGradient(shading, startPoint: start, endPoint: end),
+                       style: StrokeStyle(lineWidth: thickness, lineCap: .round))
     }
 
     private func drawTicks(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
@@ -619,12 +756,11 @@ struct TachoGauge: View {
             let major = index % 2 == 0
             let outer = radius - thickness * 1.15
             let inner = outer - thickness * (major ? 0.95 : 0.55)
-
             var tick = Path()
             tick.move(to: point(centre: centre, radius: outer, degrees: degrees))
             tick.addLine(to: point(centre: centre, radius: inner, degrees: degrees))
-            let style = StrokeStyle(lineWidth: major ? 1.7 : 1, lineCap: .round)
-            context.stroke(tick, with: .color(.white.opacity(major ? 0.42 : 0.18)), style: style)
+            context.stroke(tick, with: .color(.white.opacity(major ? 0.42 : 0.18)),
+                           style: StrokeStyle(lineWidth: major ? 1.7 : 1, lineCap: .round))
 
             if index % 5 == 0 {
                 let text = Text(scaleLabel(scale * Double(index) / 10))
@@ -642,8 +778,18 @@ struct TachoGauge: View {
         var marker = Path()
         marker.move(to: point(centre: centre, radius: radius + thickness * 0.55, degrees: degrees))
         marker.addLine(to: point(centre: centre, radius: radius + thickness * 1.45, degrees: degrees))
-        let style = StrokeStyle(lineWidth: 2, lineCap: .round)
-        context.stroke(marker, with: .color(Palette.amber), style: style)
+        context.stroke(marker, with: .color(Palette.amber), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+    }
+
+    private func drawProgress(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
+        guard progress > 0.001, phase == .download || phase == .upload else { return }
+        let ringRadius = radius + thickness * 1.95
+        var ring = Path()
+        ring.addArc(center: centre, radius: ringRadius,
+                    startAngle: .degrees(startAngle),
+                    endAngle: .degrees(startAngle + sweep * min(1, max(0, progress))), clockwise: false)
+        context.stroke(ring, with: .color(Palette.textTertiary.opacity(0.65)),
+                       style: StrokeStyle(lineWidth: 2, lineCap: .round))
     }
 
     private func drawNeedle(context: GraphicsContext, centre: CGPoint, radius: CGFloat) {
@@ -651,9 +797,8 @@ struct TachoGauge: View {
         var needle = Path()
         needle.move(to: point(centre: centre, radius: -radius * 0.10, degrees: degrees))
         needle.addLine(to: point(centre: centre, radius: radius * 0.93, degrees: degrees))
-        let style = StrokeStyle(lineWidth: 2.4, lineCap: .round)
-        context.stroke(needle, with: .color(.white.opacity(0.92)), style: style)
-
+        context.stroke(needle, with: .color(.white.opacity(0.92)),
+                       style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
         let hub = CGRect(x: centre.x - 5.5, y: centre.y - 5.5, width: 11, height: 11)
         context.fill(Path(ellipseIn: hub), with: .color(.white.opacity(0.92)))
         let pin = CGRect(x: centre.x - 2.5, y: centre.y - 2.5, width: 5, height: 5)
@@ -662,8 +807,7 @@ struct TachoGauge: View {
 
     private func point(centre: CGPoint, radius: CGFloat, degrees: Double) -> CGPoint {
         let radians = degrees * .pi / 180
-        return CGPoint(x: centre.x + radius * cos(radians),
-                       y: centre.y + radius * sin(radians))
+        return CGPoint(x: centre.x + radius * cos(radians), y: centre.y + radius * sin(radians))
     }
 
     private var displayValue: String {
@@ -679,23 +823,44 @@ extension SpeedTestResult {
     /// Fixed numbers for the snapshot harness and the docs screenshots.
     static let sample = SpeedTestResult(
         server: SpeedTestServer(name: "Cloudflare", location: "Frankfurt", colo: "FRA", country: "DE"),
-        latencyMs: 12.4,
+        direction: .both,
+        durationSeconds: 10,
+        parallelStreams: 6,
         downloadMbps: 486.2,
         uploadMbps: 38.7,
         downloadPeakMbps: 521.0,
         uploadPeakMbps: 44.2,
-        downloadBytes: 912_000_000,
-        uploadBytes: 33_000_000,
+        downloadBytes: 608_000_000,
+        uploadBytes: 48_000_000,
+        latencyIdleMs: 11.8,
+        latencyLoadedMs: 24.6,
+        jitterMs: 1.4,
+        stabilityPercent: 94,
         measuredAt: Date(timeIntervalSince1970: 1_700_000_000)
     )
 
-    static let sampleCurve: [SpeedSample] = (0..<60).map { index in
-        let ramp = min(1.0, Double(index) / 12)
-        let value = 486 * ramp * (0.97 + 0.06 * sin(Double(index) / 3))
-        return SpeedSample(phase: .download,
-                           mbps: (value * 10).rounded() / 10,
-                           average: (486 * ramp * 10).rounded() / 10,
-                           peak: 521,
-                           elapsed: Double(index) * 0.2)
-    }
+    /// A fixed reading series: a download ramp that settles, then a lower upload.
+    static let sampleUpdates: [SpeedTestUpdate] = {
+        var series: [SpeedTestUpdate] = []
+        for index in 0..<100 {
+            let ramp = min(1.0, Double(index) / 12)
+            let wobble = 0.97 + 0.05 * sin(Double(index) / 2.6)
+            let value = (486 * ramp * wobble * 10).rounded() / 10
+            series.append(SpeedTestUpdate(stage: .download, elapsed: Double(index) * 0.1, duration: 10,
+                                          instantMbps: value, smoothedMbps: value,
+                                          averageMbps: (486 * ramp * 10).rounded() / 10, peakMbps: 521,
+                                          loadedLatencyMs: 24.6, idleLatencyMs: 11.8,
+                                          bytes: Int64(index) * 6_000_000))
+        }
+        for index in 0..<40 {
+            let ramp = min(1.0, Double(index) / 5)
+            let value = (38.7 * ramp * 10).rounded() / 10
+            series.append(SpeedTestUpdate(stage: .upload, elapsed: Double(index) * 0.1, duration: 6,
+                                          instantMbps: value, smoothedMbps: value,
+                                          averageMbps: value, peakMbps: 44.2,
+                                          loadedLatencyMs: 24.6, idleLatencyMs: 11.8,
+                                          bytes: Int64(index) * 1_000_000))
+        }
+        return series
+    }()
 }

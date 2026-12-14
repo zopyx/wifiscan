@@ -3,7 +3,7 @@ import Foundation
 // MARK: - Backends
 
 /// A speed test endpoint family. Cloudflare answers from its nearest anycast edge;
-/// the LibreSpeed instances are fixed servers you can pick deliberately.
+/// LibreSpeed instances are fixed servers you can pick deliberately.
 public struct SpeedTestBackend: Sendable, Identifiable, Equatable, Hashable {
     public enum Kind: String, Sendable {
         /// `__down?bytes=`, `__up`, latency probe `__down?bytes=0`.
@@ -52,82 +52,221 @@ public extension SpeedTestBackend {
         baseURL: URL(string: "https://nyc.speedtest.clouvider.net/backend")!
     )
 
-    /// Ordered for the picker: nearest first.
     static let catalog: [SpeedTestBackend] = [cloudflare, clouviderFrankfurt, clouviderNewYork]
 
     static func backend(id: String) -> SpeedTestBackend? {
         catalog.first { $0.id == id }
     }
-}
 
-// MARK: - Plan and results
-
-public struct SpeedTestPlan: Sendable, Equatable {
-    public var backend: SpeedTestBackend
-    /// Long enough to outlast TCP ramp-up and let the line settle.
-    public var downloadSeconds: Double
-    public var uploadSeconds: Double
-    public var latencyProbes: Int
-    public var uploadChunkBytes: Int
-    public var downloadChunkBytes: Int
-
-    public init(backend: SpeedTestBackend = .cloudflare,
-                downloadSeconds: Double = 15,
-                uploadSeconds: Double = 10,
-                latencyProbes: Int = 5,
-                uploadChunkBytes: Int = 4_000_000,
-                downloadChunkBytes: Int = 50_000_000) {
-        self.backend = backend
-        self.downloadSeconds = downloadSeconds
-        self.uploadSeconds = uploadSeconds
-        self.latencyProbes = latencyProbes
-        self.uploadChunkBytes = uploadChunkBytes
-        self.downloadChunkBytes = downloadChunkBytes
+    /// A user-supplied LibreSpeed-compatible endpoint. HTTPS only: App Transport
+    /// Security forbids cleartext and a speed test should not be the reason to
+    /// weaken it.
+    static func custom(_ url: URL) -> SpeedTestBackend? {
+        guard url.scheme?.lowercased() == "https", let host = url.host, !host.isEmpty else { return nil }
+        var trimmed = url.absoluteString
+        if trimmed.hasSuffix("/") { trimmed.removeLast() }
+        guard let base = URL(string: trimmed) else { return nil }
+        return SpeedTestBackend(id: "custom-\(host)", name: host,
+                                location: "Custom LibreSpeed server", kind: .libreSpeed,
+                                baseURL: base)
     }
 }
 
-public enum SpeedTestPhase: Sendable, Equatable {
+// MARK: - Options
+
+public enum SpeedTestDirection: String, Sendable, CaseIterable, Identifiable {
+    case both
+    case downloadOnly
+    case uploadOnly
+
+    public var id: String { rawValue }
+    public var measuresDownload: Bool { self != .uploadOnly }
+    public var measuresUpload: Bool { self != .downloadOnly }
+
+    public var title: String {
+        switch self {
+        case .both: return "Both"
+        case .downloadOnly: return "Download"
+        case .uploadOnly: return "Upload"
+        }
+    }
+}
+
+public struct SpeedTestOptions: Sendable, Equatable {
+    public var backend: SpeedTestBackend
+    /// Seconds per measured direction.
+    public var duration: Double
+    /// Connections in parallel per direction. One TCP stream rarely fills a modern
+    /// line, which is why every real speed test opens several.
+    public var parallelDownload: Int
+    public var parallelUpload: Int
+    public var direction: SpeedTestDirection
+    public var latencyProbes: Int
+    /// Interval between latency probes while a direction is loading the line.
+    public var loadProbeInterval: Double
+    /// How often the UI receives a reading.
+    public var sampleInterval: Double
+    /// Window the instantaneous rate is measured over.
+    public var window: Double
+    /// Exponential smoothing factor for the needle.
+    public var smoothing: Double
+    public var downloadChunkBytes: Int
+    public var uploadChunkBytes: Int
+
+    public init(backend: SpeedTestBackend = .cloudflare,
+                duration: Double = 10,
+                parallelDownload: Int = 6,
+                parallelUpload: Int = 3,
+                direction: SpeedTestDirection = .both,
+                latencyProbes: Int = 5,
+                loadProbeInterval: Double = 0.5,
+                sampleInterval: Double = 0.1,
+                window: Double = 0.5,
+                smoothing: Double = 0.35,
+                downloadChunkBytes: Int = 50_000_000,
+                uploadChunkBytes: Int = 8_000_000) {
+        self.backend = backend
+        self.duration = duration
+        self.parallelDownload = parallelDownload
+        self.parallelUpload = parallelUpload
+        self.direction = direction
+        self.latencyProbes = latencyProbes
+        self.loadProbeInterval = loadProbeInterval
+        self.sampleInterval = sampleInterval
+        self.window = window
+        self.smoothing = smoothing
+        self.downloadChunkBytes = downloadChunkBytes
+        self.uploadChunkBytes = uploadChunkBytes
+    }
+}
+
+// MARK: - Progress and result
+
+public enum SpeedTestStage: String, Sendable, Equatable {
     case idle
     case connecting
     case latency
     case download
     case upload
-    case done
+    case finished
 
     public var title: String {
         switch self {
         case .idle: return "Not run yet"
         case .connecting: return "Contacting the server…"
         case .latency: return "Measuring latency…"
-        case .download: return "Measuring download…"
-        case .upload: return "Measuring upload…"
-        case .done: return "Done"
+        case .download: return "Download"
+        case .upload: return "Upload"
+        case .finished: return "Done"
         }
     }
 }
 
-/// One instantaneous reading, emitted while a phase runs.
-public struct SpeedSample: Sendable, Equatable {
-    public var phase: SpeedTestPhase
-    /// Rate since the previous reading, in Mbps.
-    public var mbps: Double
-    /// Cumulative average for the phase, in Mbps.
-    public var average: Double
-    public var peak: Double
+/// One reading of the running test, emitted every `sampleInterval`.
+public struct SpeedTestUpdate: Sendable, Equatable {
+    public var stage: SpeedTestStage
     public var elapsed: Double
+    public var duration: Double
+    /// Rate over the last `window` seconds.
+    public var instantMbps: Double
+    /// Exponentially smoothed rate — what the needle follows.
+    public var smoothedMbps: Double
+    /// Cumulative average for the phase.
+    public var averageMbps: Double
+    public var peakMbps: Double
+    /// Latency probed while the line was loaded, if one has answered yet.
+    public var loadedLatencyMs: Double?
+    /// Idle latency, carried on every update once the probes are done.
+    public var idleLatencyMs: Double?
+    public var bytes: Int64
 
-    public init(phase: SpeedTestPhase, mbps: Double, average: Double, peak: Double, elapsed: Double) {
-        self.phase = phase
-        self.mbps = mbps
-        self.average = average
-        self.peak = peak
+    public init(stage: SpeedTestStage, elapsed: Double, duration: Double, instantMbps: Double,
+                smoothedMbps: Double, averageMbps: Double, peakMbps: Double,
+                loadedLatencyMs: Double?, idleLatencyMs: Double? = nil, bytes: Int64) {
+        self.stage = stage
         self.elapsed = elapsed
+        self.duration = duration
+        self.instantMbps = instantMbps
+        self.smoothedMbps = smoothedMbps
+        self.averageMbps = averageMbps
+        self.peakMbps = peakMbps
+        self.loadedLatencyMs = loadedLatencyMs
+        self.idleLatencyMs = idleLatencyMs
+        self.bytes = bytes
+    }
+
+    public var fraction: Double {
+        guard duration > 0 else { return 0 }
+        return min(1, max(0, elapsed / duration))
+    }
+
+    public static let idle = SpeedTestUpdate(stage: .idle, elapsed: 0, duration: 0, instantMbps: 0,
+                                             smoothedMbps: 0, averageMbps: 0, peakMbps: 0,
+                                             loadedLatencyMs: nil, idleLatencyMs: nil, bytes: 0)
+}
+
+public struct SpeedTestResult: Sendable, Equatable {
+    public var server: SpeedTestServer
+    public var backendID: String
+    public var direction: SpeedTestDirection
+    public var durationSeconds: Double
+    public var parallelStreams: Int
+    public var downloadMbps: Double
+    public var uploadMbps: Double
+    public var downloadPeakMbps: Double
+    public var uploadPeakMbps: Double
+    public var downloadBytes: Int64
+    public var uploadBytes: Int64
+    public var latencyIdleMs: Double
+    public var latencyLoadedMs: Double?
+    public var jitterMs: Double
+    /// 0…100: how steady the download rate was (one minus the coefficient of variation).
+    public var stabilityPercent: Double
+    public var measuredAt: Date
+
+    public init(server: SpeedTestServer,
+                backendID: String = SpeedTestBackend.cloudflare.id,
+                direction: SpeedTestDirection = .both,
+                durationSeconds: Double = 10,
+                parallelStreams: Int = 6,
+                downloadMbps: Double,
+                uploadMbps: Double,
+                downloadPeakMbps: Double = 0,
+                uploadPeakMbps: Double = 0,
+                downloadBytes: Int64 = 0,
+                uploadBytes: Int64 = 0,
+                latencyIdleMs: Double = 0,
+                latencyLoadedMs: Double? = nil,
+                jitterMs: Double = 0,
+                stabilityPercent: Double = 0,
+                measuredAt: Date) {
+        self.server = server
+        self.backendID = backendID
+        self.direction = direction
+        self.durationSeconds = durationSeconds
+        self.parallelStreams = parallelStreams
+        self.downloadMbps = downloadMbps
+        self.uploadMbps = uploadMbps
+        self.downloadPeakMbps = downloadPeakMbps
+        self.uploadPeakMbps = uploadPeakMbps
+        self.downloadBytes = downloadBytes
+        self.uploadBytes = uploadBytes
+        self.latencyIdleMs = latencyIdleMs
+        self.latencyLoadedMs = latencyLoadedMs
+        self.jitterMs = jitterMs
+        self.stabilityPercent = stabilityPercent
+        self.measuredAt = measuredAt
+    }
+
+    /// Latency the line adds under load — what a call or a game feels as lag.
+    public var bufferbloatMs: Double? {
+        guard let latencyLoadedMs else { return nil }
+        return max(0, latencyLoadedMs - latencyIdleMs)
     }
 }
 
 public struct SpeedTestServer: Sendable, Equatable {
     public var name: String
-    /// City or region of the endpoint.
     public var location: String
     public var colo: String?
     public var country: String?
@@ -152,47 +291,10 @@ public struct SpeedTestServer: Sendable, Equatable {
     }
 }
 
-public struct SpeedTestResult: Sendable, Equatable {
-    public var server: SpeedTestServer
-    public var backendID: String
-    public var latencyMs: Double
-    public var downloadMbps: Double
-    public var uploadMbps: Double
-    /// Best instantaneous reading seen in each direction.
-    public var downloadPeakMbps: Double
-    public var uploadPeakMbps: Double
-    public var downloadBytes: Int64
-    public var uploadBytes: Int64
-    public var measuredAt: Date
-
-    public init(server: SpeedTestServer,
-                backendID: String = SpeedTestBackend.cloudflare.id,
-                latencyMs: Double,
-                downloadMbps: Double,
-                uploadMbps: Double,
-                downloadPeakMbps: Double = 0,
-                uploadPeakMbps: Double = 0,
-                downloadBytes: Int64,
-                uploadBytes: Int64,
-                measuredAt: Date) {
-        self.server = server
-        self.backendID = backendID
-        self.latencyMs = latencyMs
-        self.downloadMbps = downloadMbps
-        self.uploadMbps = uploadMbps
-        self.downloadPeakMbps = downloadPeakMbps
-        self.uploadPeakMbps = uploadPeakMbps
-        self.downloadBytes = downloadBytes
-        self.uploadBytes = uploadBytes
-        self.measuredAt = measuredAt
-    }
-}
-
 public enum SpeedTestEvent: Sendable, Equatable {
-    case phase(SpeedTestPhase)
     case server(SpeedTestServer)
-    case sample(SpeedSample)
-    case result(SpeedTestResult)
+    case update(SpeedTestUpdate)
+    case finished(SpeedTestResult)
 }
 
 public enum SpeedTestError: Error, Equatable {
@@ -200,269 +302,390 @@ public enum SpeedTestError: Error, Equatable {
     case noTraffic
 }
 
-// MARK: - Meter
+// MARK: - Rate sampling
 
-/// Turns cumulative byte counts into rates. Pure, so the arithmetic is testable
-/// without a socket: each reading is "bytes since the last tick over time since the
-/// last tick", with the cumulative average and the peak alongside.
-public struct SpeedMeter: Sendable, Equatable {
-    public private(set) var bytes: Int64 = 0
-    public private(set) var peak: Double = 0
-
+/// Turns cumulative byte counts into the three numbers the UI needs: a windowed
+/// instantaneous rate, an exponentially smoothed one for the needle, and the
+/// cumulative average and peak. Pure and clock-injected so it is unit-testable.
+public struct RateSampler: Sendable, Equatable {
     private struct Point: Equatable {
         var at: Double
         var bytes: Int64
     }
 
-    private let started: Double
-    private let windowSeconds: Double
-    private let minimumSpan: Double
+    private let window: Double
+    private let smoothing: Double
+    private var started: Double?
     private var history: [Point] = []
-    private var lastInstant: Double = 0
+    private var smoothed: Double = 0
+    public private(set) var peak: Double = 0
+    public private(set) var totalBytes: Int64 = 0
 
-    /// Instantaneous rate is measured over a short window rather than between two
-    /// callbacks: the first callback of a download arrives with several megabytes
-    /// already buffered, and dividing that by a few microseconds invents a
-    /// six-figure peak.
-    public init(startedAt: Double, windowSeconds: Double = 1.5, minimumSpan: Double = 0.25) {
-        self.started = startedAt
-        self.windowSeconds = windowSeconds
-        self.minimumSpan = minimumSpan
-        self.history = [Point(at: startedAt, bytes: 0)]
+    public init(window: Double = 0.5, smoothing: Double = 0.35) {
+        self.window = max(0.05, window)
+        self.smoothing = min(1, max(0.01, smoothing))
     }
 
-    public mutating func record(totalBytes: Int64, at time: Double) -> (instant: Double, average: Double, elapsed: Double) {
-        let elapsed = max(0.0001, time - started)
+    public mutating func record(totalBytes: Int64, at time: Double) -> (instant: Double, smoothed: Double, average: Double, peak: Double) {
+        if started == nil { started = time }
+        let start = started ?? time
+        self.totalBytes = totalBytes
         history.append(Point(at: time, bytes: totalBytes))
 
-        // Base the instantaneous rate on the oldest reading still inside the window:
-        // at the very start that is the origin, later it slides forward.
-        let windowStart = time - windowSeconds
-        while history.count > 1, history[1].at <= windowStart {
+        // Keep the oldest reading still inside the window, plus everything newer.
+        while history.count > 1, history[1].at <= time - window {
             history.removeFirst()
         }
-        let base = history.first ?? Point(at: started, bytes: 0)
+        let base = history.first ?? Point(at: start, bytes: 0)
         let span = time - base.at
+        let instant = span > 0.02 ? SpeedMath.mbps(bytes: totalBytes - base.bytes, seconds: span) : 0
+        let clamped = min(instant, 100_000)
 
-        if span >= minimumSpan {
-            let value = Self.mbps(bytes: totalBytes - base.bytes, seconds: span)
-            // Sanity ceiling: nothing on a Mac measures past 100 Gbps, and a bogus
-            // spike would otherwise destroy the gauge scale for the whole run.
-            lastInstant = min(value, 100_000)
-        }
-
-        bytes = totalBytes
-        peak = max(peak, lastInstant)
-        let average = Self.mbps(bytes: totalBytes, seconds: elapsed)
-        return (lastInstant, average, elapsed)
+        // The first real value seeds the smoothing instead of ramping up from zero.
+        smoothed = smoothed == 0 ? clamped : smoothed + smoothing * (clamped - smoothed)
+        peak = max(peak, clamped)
+        let spanFromStart = time - start
+        let average = spanFromStart > 0.02 ? SpeedMath.mbps(bytes: totalBytes, seconds: spanFromStart) : 0
+        return (clamped, smoothed, average, peak)
     }
+}
 
+public enum SpeedMath {
     public static func mbps(bytes: Int64, seconds: Double) -> Double {
         guard seconds > 0, bytes > 0 else { return 0 }
         return (Double(bytes) * 8 / seconds / 1_000_000 * 10).rounded() / 10
     }
+
+    /// 0…100 from the coefficient of variation of a series of readings.
+    public static func stability(_ values: [Double]) -> Double {
+        let usable = values.filter { $0 > 0 }
+        guard usable.count > 1 else { return 0 }
+        let mean = usable.reduce(0, +) / Double(usable.count)
+        guard mean > 0 else { return 0 }
+        let variance = usable.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(usable.count)
+        let cv = variance.squareRoot() / mean
+        return max(0, min(100, (100 * (1 - cv)).rounded()))
+    }
+
+    public static func median(_ values: [Double]) -> Double {
+        guard !values.isEmpty else { return 0 }
+        let sorted = values.sorted()
+        return sorted[sorted.count / 2]
+    }
+
+    /// Mean absolute difference between consecutive probes: the standard jitter
+    /// definition, in milliseconds when the input is in milliseconds.
+    public static func jitter(_ values: [Double]) -> Double {
+        guard values.count > 1 else { return 0 }
+        var total = 0.0
+        for index in 1..<values.count { total += abs(values[index] - values[index - 1]) }
+        return (total / Double(values.count - 1) * 10).rounded() / 10
+    }
 }
 
-/// Holds the meter behind a lock so the transport's callbacks (other threads) and
-/// the runner (async) never touch it directly. `NSLock` cannot be used inline in an
-/// async function under Swift 6, hence the box.
-final class MeterBox: @unchecked Sendable {
+// MARK: - Link
+
+/// One connection's worth of work. The engine opens several of these in parallel,
+/// so this protocol describes a single transfer, never the whole test. Callbacks
+/// report byte *deltas*, not running totals, so workers can add them to a shared
+/// tally without per-worker bookkeeping.
+public protocol SpeedTestLink: Sendable {
+    /// Transfers for up to `seconds`, reporting bytes as they arrive.
+    func download(_ url: URL, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64
+    /// Uploads for up to `seconds`, reporting bytes as they are sent.
+    func upload(_ url: URL, chunkBytes: Int, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64
+    /// Round trip of a tiny request, in seconds.
+    func probe(_ url: URL) async throws -> Double
+    /// Small request that returns a body (server identity).
+    func fetch(_ url: URL) async throws -> Data
+}
+
+// MARK: - Shared synchronisation
+
+/// Sum of bytes across every worker and callback thread.
+public final class ByteTally: @unchecked Sendable {
     private let lock = NSLock()
-    private var meter: SpeedMeter
-    private var latest: (instant: Double, average: Double, elapsed: Double) = (0, 0, 0)
+    private var total: Int64 = 0
 
-    init(startedAt: Double) {
-        self.meter = SpeedMeter(startedAt: startedAt)
+    public init() {}
+
+    public func add(_ delta: Int64) {
+        guard delta != 0 else { return }
+        lock.lock(); total += delta; lock.unlock()
     }
 
-    func record(total: Int64, at now: Double) -> (peak: Double, reading: (instant: Double, average: Double, elapsed: Double)) {
-        lock.lock(); defer { lock.unlock() }
-        latest = meter.record(totalBytes: total, at: now)
-        return (meter.peak, latest)
-    }
-
-    func snapshot() -> (bytes: Int64, average: Double, elapsed: Double) {
-        lock.lock(); defer { lock.unlock() }
-        return (meter.bytes, latest.average, latest.elapsed)
+    public var bytes: Int64 {
+        lock.lock(); defer { lock.unlock() }; return total
     }
 }
 
-/// Per-phase bookkeeping for the UI: the running peak, and whether enough time has
-/// passed that this reading is worth an update (the transport ticks far faster).
-final class PhaseTracker: @unchecked Sendable {
+/// Latency probes taken while the line was busy.
+final class LatencyWatch: @unchecked Sendable {
     private let lock = NSLock()
-    private let interval: Double
-    private var peak: Double = 0
-    private var lastEmitted: Double = -1
+    private var samples: [Double] = []
 
-    init(interval: Double) {
-        self.interval = interval
+    func record(seconds: Double) {
+        lock.lock(); samples.append(seconds * 1000); lock.unlock()
     }
 
-    func accept(_ sample: SpeedSample) -> Bool {
+    var medianMs: Double? {
         lock.lock(); defer { lock.unlock() }
-        peak = max(peak, sample.peak)
-        if lastEmitted < 0 || sample.elapsed - lastEmitted >= interval {
-            lastEmitted = sample.elapsed
-            return true
-        }
-        return false
-    }
-
-    var maxPeak: Double {
-        lock.lock(); defer { lock.unlock() }; return peak
+        guard !samples.isEmpty else { return nil }
+        let sorted = samples.sorted()
+        return (sorted[sorted.count / 2] * 10).rounded() / 10
     }
 }
 
-// MARK: - Transport
+// MARK: - Engine
 
-public protocol SpeedTestTransport: Sendable {
-    /// Fetches `chunkBytes` at a time for at most `seconds`, reporting cumulative
-    /// bytes. Chunked because the endpoints refuse very large single requests.
-    func measureDownload(url: (Int) -> URL,
-                         chunkBytes: Int,
-                         seconds: Double,
-                         onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64
-    /// Repeatedly posts `chunkBytes` for at most `seconds`, reporting cumulative bytes.
-    func measureUpload(url: URL,
-                       chunkBytes: Int,
-                       seconds: Double,
-                       onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64
-    /// Small request used for latency probes and server metadata.
-    func fetch(_ url: URL) async throws -> (data: Data, seconds: Double)
-}
-
-// MARK: - Runner
-
-public struct SpeedTestRunner: Sendable {
-    private let transport: any SpeedTestTransport
-    private let plan: SpeedTestPlan
+/// Runs one speed test as a stream of updates: idle latency, then each direction
+/// with several connections in parallel while a separate probe watches how much
+/// latency the load adds. A timer samples the shared byte tally every
+/// `sampleInterval`, so the needle moves smoothly whatever the callbacks do.
+public struct SpeedTestEngine: Sendable {
+    private let link: any SpeedTestLink
     private let clock: @Sendable () -> Double
-    private let sampleInterval: Double
 
-    public init(transport: any SpeedTestTransport,
-                plan: SpeedTestPlan = SpeedTestPlan(),
-                clock: @escaping @Sendable () -> Double = SpeedTestRunner.monotonicSeconds,
-                sampleInterval: Double = 0.2) {
-        self.transport = transport
-        self.plan = plan
+    public init(link: any SpeedTestLink = URLSessionLink(),
+                clock: @escaping @Sendable () -> Double = SpeedTestEngine.monotonicSeconds) {
+        self.link = link
         self.clock = clock
-        self.sampleInterval = sampleInterval
     }
 
-    /// Monotonic seconds; wall-clock time would break if the system clock stepped
-    /// during a measurement.
+    /// Monotonic seconds; wall time would jump if the system clock stepped.
     public static func monotonicSeconds() -> Double {
         Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
     }
 
-    public func run(emit: @escaping @Sendable (SpeedTestEvent) -> Void = { _ in }) async throws -> SpeedTestResult {
-        let backend = plan.backend
-
-        emit(.phase(.connecting))
-        let server = await Self.server(for: backend, transport: transport)
-        emit(.server(server))
-
-        emit(.phase(.latency))
-        let latencyMs = try await measureLatency(backend: backend)
-
-        emit(.phase(.download))
-        let downTracker = PhaseTracker(interval: sampleInterval)
-        let download = try await measure(
-            phase: .download,
-            feed: { sink in
-                try await transport.measureDownload(url: { bytes in
-                    Self.downloadURL(backend: backend, chunkBytes: bytes)
-                },
-                                                    chunkBytes: plan.downloadChunkBytes,
-                                                    seconds: plan.downloadSeconds,
-                                                    onBytes: sink)
-            },
-            emit: { sample in
-                if downTracker.accept(sample) { emit(.sample(sample)) }
+    public func run(_ options: SpeedTestOptions) -> AsyncThrowingStream<SpeedTestEvent, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await execute(options, continuation: continuation)
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
             }
-        )
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
 
-        emit(.phase(.upload))
-        let upTracker = PhaseTracker(interval: sampleInterval)
-        let upload = try await measure(
-            phase: .upload,
-            feed: { sink in
-                try await transport.measureUpload(url: Self.uploadURL(backend: backend),
-                                                  chunkBytes: plan.uploadChunkBytes,
-                                                  seconds: plan.uploadSeconds,
-                                                  onBytes: sink)
-            },
-            emit: { sample in
-                if upTracker.accept(sample) { emit(.sample(sample)) }
-            }
-        )
+    // MARK: Execution
+
+    private func execute(_ options: SpeedTestOptions,
+                         continuation: AsyncThrowingStream<SpeedTestEvent, Error>.Continuation) async throws {
+        let backend = options.backend
+
+        continuation.yield(.update(Self.update(stage: .connecting)))
+        let server = await Self.server(for: backend, link: link)
+        continuation.yield(.server(server))
+
+        // Idle latency: the floor, and the baseline for bufferbloat.
+        continuation.yield(.update(Self.update(stage: .latency)))
+        var idleMs: [Double] = []
+        for _ in 0..<max(1, options.latencyProbes) {
+            try Task.checkCancellation()
+            let seconds = try await link.probe(Self.latencyURL(backend: backend))
+            idleMs.append(seconds * 1000)
+            continuation.yield(.update(Self.update(stage: .latency,
+                                                   elapsed: Double(idleMs.count),
+                                                   duration: Double(options.latencyProbes),
+                                                   loadedLatencyMs: nil)))
+        }
+        let idleLatency = (SpeedMath.median(idleMs) * 10).rounded() / 10
+        let jitter = SpeedMath.jitter(idleMs)
+
+        var download = PhaseSummary.empty
+        if options.direction.measuresDownload {
+            download = try await phase(.download, options: options, backend: backend,
+                                       parallel: max(1, options.parallelDownload),
+                                       idleLatencyMs: idleLatency,
+                                       continuation: continuation,
+                                       startWorker: { tally, seconds in
+                                           try await Self.downloadWorkers(link: link, backend: backend,
+                                                                tally: tally, chunkBytes: options.downloadChunkBytes,
+                                                                parallel: max(1, options.parallelDownload), seconds: seconds)
+                                       })
+        }
+
+        var upload = PhaseSummary.empty
+        if options.direction.measuresUpload {
+            upload = try await phase(.upload, options: options, backend: backend,
+                                     parallel: max(1, options.parallelUpload),
+                                     idleLatencyMs: idleLatency,
+                                     continuation: continuation,
+                                     startWorker: { tally, seconds in
+                                         try await Self.uploadWorkers(link: link, backend: backend,
+                                                            tally: tally, chunkBytes: options.uploadChunkBytes,
+                                                            parallel: max(1, options.parallelUpload), seconds: seconds)
+                                     })
+        }
 
         guard download.bytes > 0 || upload.bytes > 0 else { throw SpeedTestError.noTraffic }
 
         let result = SpeedTestResult(
             server: server,
             backendID: backend.id,
-            latencyMs: (latencyMs * 10).rounded() / 10,
+            direction: options.direction,
+            durationSeconds: options.duration,
+            parallelStreams: options.direction == .uploadOnly ? options.parallelUpload : options.parallelDownload,
             downloadMbps: download.average,
             uploadMbps: upload.average,
-            downloadPeakMbps: downTracker.maxPeak,
-            uploadPeakMbps: upTracker.maxPeak,
+            downloadPeakMbps: download.peak,
+            uploadPeakMbps: upload.peak,
             downloadBytes: download.bytes,
             uploadBytes: upload.bytes,
+            latencyIdleMs: idleLatency,
+            latencyLoadedMs: download.loadedMs ?? upload.loadedMs,
+            jitterMs: jitter,
+            stabilityPercent: download.bytes > 0 ? download.stability : upload.stability,
             measuredAt: Date()
         )
-        emit(.phase(.done))
-        emit(.result(result))
-        return result
+        continuation.yield(.finished(result))
     }
 
-    // MARK: Steps
+    struct PhaseSummary: Sendable {
+        var average: Double = 0
+        var peak: Double = 0
+        var bytes: Int64 = 0
+        var loadedMs: Double?
+        var stability: Double = 0
 
-    private func measureLatency(backend: SpeedTestBackend) async throws -> Double {
-        let probes = max(1, plan.latencyProbes)
-        var best = Double.infinity
-        for _ in 0..<probes {
-            let reply = try await transport.fetch(Self.latencyURL(backend: backend))
-            best = min(best, reply.seconds)
-        }
-        return best.isFinite ? best * 1000 : 0
+        static let empty = PhaseSummary()
     }
 
-    private func measure(phase: SpeedTestPhase,
-                         feed: @escaping @Sendable (@escaping @Sendable (Int64) -> Void) async throws -> Int64,
-                         emit: @escaping @Sendable (SpeedSample) -> Void) async throws -> (bytes: Int64, average: Double) {
-        let box = MeterBox(startedAt: clock())
-        let sink: @Sendable (Int64) -> Void = { total in
-            let reading = box.record(total: total, at: clock())
-            emit(SpeedSample(phase: phase,
-                             mbps: reading.reading.instant,
-                             average: reading.reading.average,
-                             peak: reading.peak,
-                             elapsed: reading.reading.elapsed))
+    private func phase(_ stage: SpeedTestStage,
+                       options: SpeedTestOptions,
+                       backend: SpeedTestBackend,
+                       parallel: Int,
+                       idleLatencyMs: Double,
+                       continuation: AsyncThrowingStream<SpeedTestEvent, Error>.Continuation,
+                       startWorker: @escaping @Sendable (ByteTally, Double) async throws -> Void) async throws -> PhaseSummary {
+        let tally = ByteTally()
+        let watch = LatencyWatch()
+        let started = clock()
+        let deadline = started + options.duration
+
+        continuation.yield(.update(Self.update(stage: stage, elapsed: 0, duration: options.duration,
+                                               idleLatencyMs: idleLatencyMs)))
+
+        let watcher = Task { [link, clock] in
+            // Probe once straight away: the load is already running by now, and a
+            // reading must exist even if the phase is short.
+            if let rtt = try? await link.probe(Self.latencyURL(backend: backend)) {
+                watch.record(seconds: rtt)
+            }
+            while !Task.isCancelled, clock() < deadline {
+                try? await Task.sleep(nanoseconds: UInt64(max(0.1, options.loadProbeInterval) * 1_000_000_000))
+                guard !Task.isCancelled, clock() < deadline else { break }
+                if let rtt = try? await link.probe(Self.latencyURL(backend: backend)) {
+                    watch.record(seconds: rtt)
+                }
+            }
         }
 
-        let total = try await feed(sink)
-        let snap = box.snapshot()
-
-        // A run that ended without a final tick still has to report its total.
-        if total > snap.bytes {
-            return (total, SpeedMeter.mbps(bytes: total, seconds: max(0.001, snap.elapsed)))
+        let workers = Task {
+            try await startWorker(tally, max(0.5, options.duration))
         }
-        return (snap.bytes, snap.average)
+
+        // Seed the sampler with a zero reading so the first real sample is measured
+        // from the start of the phase, not from an unknown moment.
+        var sampler = RateSampler(window: options.window, smoothing: options.smoothing)
+        _ = sampler.record(totalBytes: 0, at: started)
+        var samples: [Double] = []
+        var failure: Error?
+
+        while clock() < deadline {
+            try Task.checkCancellation()
+            let now = clock()
+            let reading = sampler.record(totalBytes: tally.bytes, at: now)
+            samples.append(reading.instant)
+
+            var update = Self.update(stage: stage, elapsed: now - started, duration: options.duration,
+                                     loadedLatencyMs: watch.medianMs, idleLatencyMs: idleLatencyMs)
+            update.instantMbps = reading.instant
+            update.smoothedMbps = reading.smoothed
+            update.averageMbps = reading.average
+            update.peakMbps = reading.peak
+            update.loadedLatencyMs = watch.medianMs
+            update.bytes = tally.bytes
+            continuation.yield(.update(update))
+
+            try? await Task.sleep(nanoseconds: UInt64(max(0.02, options.sampleInterval) * 1_000_000_000))
+        }
+
+        watcher.cancel()
+
+        // The workers stop themselves at the same deadline; wait for them so a
+        // late error can still be reported when nothing was measured.
+        do {
+            try await workers.value
+        } catch {
+            failure = error
+        }
+        if let failure, tally.bytes == 0 { throw failure }
+
+        let elapsed = max(0.001, clock() - started)
+        return PhaseSummary(average: SpeedMath.mbps(bytes: tally.bytes, seconds: elapsed),
+                            peak: (sampler.peak * 10).rounded() / 10,
+                            bytes: tally.bytes,
+                            loadedMs: watch.medianMs,
+                            stability: SpeedMath.stability(samples))
+    }
+
+    // MARK: Workers
+
+    static func downloadWorkers(link: any SpeedTestLink, backend: SpeedTestBackend,
+                                tally: ByteTally, chunkBytes: Int, parallel: Int,
+                                seconds: Double) async throws {
+        let url = downloadURL(backend: backend, chunkBytes: chunkBytes)
+        let sink: @Sendable (Int64) -> Void = { delta in tally.add(delta) }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<parallel {
+                group.addTask {
+                    _ = try await link.download(url, seconds: seconds, onBytes: sink)
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    static func uploadWorkers(link: any SpeedTestLink, backend: SpeedTestBackend,
+                              tally: ByteTally, chunkBytes: Int, parallel: Int,
+                              seconds: Double) async throws {
+        let url = uploadURL(backend: backend)
+        let sink: @Sendable (Int64) -> Void = { delta in tally.add(delta) }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<parallel {
+                group.addTask {
+                    _ = try await link.upload(url, chunkBytes: chunkBytes, seconds: seconds, onBytes: sink)
+                }
+            }
+            try await group.waitForAll()
+        }
+    }
+
+    static func update(stage: SpeedTestStage,
+                       elapsed: Double = 0,
+                       duration: Double = 0,
+                       loadedLatencyMs: Double? = nil,
+                       idleLatencyMs: Double? = nil) -> SpeedTestUpdate {
+        SpeedTestUpdate(stage: stage, elapsed: elapsed, duration: duration,
+                        instantMbps: 0, smoothedMbps: 0, averageMbps: 0, peakMbps: 0,
+                        loadedLatencyMs: loadedLatencyMs, idleLatencyMs: idleLatencyMs, bytes: 0)
     }
 
     // MARK: Endpoints
 
-    /// 50 MB per request: Cloudflare answers 403 above roughly 99 MB, and looping
-    /// also mimics how the line is used — many connections, not one huge stream.
+    /// 50 MB per request: Cloudflare answers 403 above roughly 99 MB, and many
+    /// connections in parallel is how a line is actually used anyway.
     static func downloadURL(backend: SpeedTestBackend, chunkBytes: Int) -> URL {
         switch backend.kind {
         case .cloudflare:
             return backend.baseURL.appending(path: "__down")
                 .appending(queryItems: [.init(name: "bytes", value: String(chunkBytes))])
         case .libreSpeed:
-            // ckSize is in MiB.
             let megabytes = max(1, chunkBytes / 1_000_000)
             return backend.baseURL.appending(path: "garbage.php")
                 .appending(queryItems: [.init(name: "ckSize", value: String(megabytes))])
@@ -499,11 +722,11 @@ public struct SpeedTestRunner: Sendable {
 
     /// Cloudflare names its serving edge in `cdn-cgi/trace` (`colo=FRA`, `loc=DE`);
     /// a fixed LibreSpeed server only knows the location it was configured with.
-    static func server(for backend: SpeedTestBackend, transport: any SpeedTestTransport) async -> SpeedTestServer {
+    static func server(for backend: SpeedTestBackend, link: any SpeedTestLink) async -> SpeedTestServer {
         switch backend.kind {
         case .cloudflare:
-            guard let reply = try? await transport.fetch(traceURL(backend: backend)),
-                  let text = String(data: reply.data, encoding: .utf8) else {
+            guard let data = try? await link.fetch(traceURL(backend: backend)),
+                  let text = String(data: data, encoding: .utf8) else {
                 return SpeedTestServer(name: backend.name, location: backend.location)
             }
             var colo: String?
@@ -539,34 +762,30 @@ public struct SpeedTestRunner: Sendable {
     }
 }
 
-// MARK: - URLSession transport
+// MARK: - URLSession link
 
 /// Counts bytes from URLSession's delegate callbacks. Reading `URLSession.AsyncBytes`
 /// yields one byte per suspension — far too slow at these rates — while
 /// `didReceive data:` and `didSendBodyData` report at chunk granularity.
-public struct URLSessionTransport: SpeedTestTransport {
+public struct URLSessionLink: SpeedTestLink {
     public init() {}
 
-    public func measureDownload(url: (Int) -> URL,
-                                chunkBytes: Int,
-                                seconds: Double,
-                                onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
-        let counter = ByteCounter(onProgress: onBytes)
+    public func download(_ url: URL, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+        let counter = ByteCounter(onDelta: onBytes)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         configuration.urlCache = nil
         let session = URLSession(configuration: configuration, delegate: counter, delegateQueue: nil)
         defer { session.invalidateAndCancel() }
 
-        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(max(0.5, seconds) * 1_000_000_000)
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(max(0.3, seconds) * 1_000_000_000)
 
         while DispatchTime.now().uptimeNanoseconds < deadline {
-            var request = URLRequest(url: url(chunkBytes), timeoutInterval: 60)
+            var request = URLRequest(url: url, timeoutInterval: 60)
             request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
             let task = session.dataTask(with: request)
             task.resume()
 
-            // Let the request run until it completes or the phase is over.
             while task.state == .running || task.state == .suspended {
                 if DispatchTime.now().uptimeNanoseconds >= deadline {
                     task.cancel()
@@ -582,11 +801,8 @@ public struct URLSessionTransport: SpeedTestTransport {
         return counter.total
     }
 
-    public func measureUpload(url: URL,
-                              chunkBytes: Int,
-                              seconds: Double,
-                              onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
-        let counter = ByteCounter(onProgress: onBytes)
+    public func upload(_ url: URL, chunkBytes: Int, seconds: Double, onBytes: @escaping @Sendable (Int64) -> Void) async throws -> Int64 {
+        let counter = ByteCounter(onDelta: onBytes)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
         configuration.urlCache = nil
@@ -594,7 +810,7 @@ public struct URLSessionTransport: SpeedTestTransport {
         defer { session.invalidateAndCancel() }
 
         let body = Data(count: max(64_000, chunkBytes))
-        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(max(0.5, seconds) * 1_000_000_000)
+        let deadline = DispatchTime.now().uptimeNanoseconds + UInt64(max(0.3, seconds) * 1_000_000_000)
 
         while DispatchTime.now().uptimeNanoseconds < deadline {
             var request = URLRequest(url: url, timeoutInterval: 60)
@@ -618,16 +834,26 @@ public struct URLSessionTransport: SpeedTestTransport {
         return counter.total
     }
 
-    public func fetch(_ url: URL) async throws -> (data: Data, seconds: Double) {
-        var request = URLRequest(url: url, timeoutInterval: 30)
+    public func probe(_ url: URL) async throws -> Double {
+        var request = URLRequest(url: url, timeoutInterval: 20)
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        let started = DispatchTime.now().uptimeNanoseconds.doubleSeconds
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let elapsed = DispatchTime.now().uptimeNanoseconds.doubleSeconds - started
+        let started = DispatchTime.now().uptimeNanoseconds
+        let (_, response) = try await URLSession.shared.data(for: request)
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
         if let http = response as? HTTPURLResponse, !(200...399).contains(http.statusCode) {
             throw SpeedTestError.badStatus(http.statusCode)
         }
-        return (data, elapsed)
+        return elapsed
+    }
+
+    public func fetch(_ url: URL) async throws -> Data {
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        let (data, response) = try await URLSession.shared.data(for: request)
+        if let http = response as? HTTPURLResponse, !(200...399).contains(http.statusCode) {
+            throw SpeedTestError.badStatus(http.statusCode)
+        }
+        return data
     }
 }
 
@@ -637,10 +863,10 @@ private final class ByteCounter: NSObject, URLSessionDataDelegate, URLSessionTas
     private let lock = NSLock()
     private var bytes: Int64 = 0
     private var httpStatus: Int?
-    private let onProgress: @Sendable (Int64) -> Void
+    private let onDelta: @Sendable (Int64) -> Void
 
-    init(onProgress: @escaping @Sendable (Int64) -> Void) {
-        self.onProgress = onProgress
+    init(onDelta: @escaping @Sendable (Int64) -> Void) {
+        self.onDelta = onDelta
     }
 
     var total: Int64 {
@@ -674,14 +900,8 @@ private final class ByteCounter: NSObject, URLSessionDataDelegate, URLSessionTas
     }
 
     private func add(_ count: Int64) {
-        lock.lock()
-        bytes += count
-        let total = bytes
-        lock.unlock()
-        onProgress(total)
+        guard count != 0 else { return }
+        lock.lock(); bytes += count; lock.unlock()
+        onDelta(count)
     }
-}
-
-extension UInt64 {
-    var doubleSeconds: Double { Double(self) / 1_000_000_000 }
 }

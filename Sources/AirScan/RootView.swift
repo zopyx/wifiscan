@@ -41,7 +41,8 @@ struct RootView: View {
                     ChannelsView(model: model)
                 case .speedTest:
                     SpeedTestView(preview: model.speedTestPreview,
-                                  previewSamples: model.speedTestPreviewSamples)
+                                  previewUpdates: model.speedTestPreviewUpdates,
+                                  showsOptions: model.speedTestPreviewShowsOptions)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

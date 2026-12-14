@@ -74,37 +74,50 @@ private enum SnapshotHook {
                 SelfTest.run()
             }
             if CommandLine.arguments.contains("--speedtest") {
-                // Headless measurement, for verifying the endpoints and the transport
-                // without a click: prints the same numbers the panel would show.
+                // Headless measurement, for verifying the backends and the engine
+                // without a click: prints what the page would show.
                 let arguments = CommandLine.arguments
-                let serverID = arguments.firstIndex(of: "--server").flatMap { index in
-                    index + 1 < arguments.count ? arguments[index + 1] : nil
+                func value(_ flag: String) -> String? {
+                    arguments.firstIndex(of: flag).flatMap { index in
+                        index + 1 < arguments.count ? arguments[index + 1] : nil
+                    }
                 }
-                let seconds = arguments.firstIndex(of: "--seconds").flatMap { index -> Double? in
-                    guard index + 1 < arguments.count else { return nil }
-                    return Double(arguments[index + 1])
+                var plan = SpeedTestOptions()
+                if let serverID = value("--server"), let backend = SpeedTestBackend.backend(id: serverID) {
+                    plan.backend = backend
                 }
-                var plan = SpeedTestPlan(backend: SpeedTestBackend.backend(id: serverID ?? "") ?? .cloudflare)
-                if let seconds {
-                    plan.downloadSeconds = seconds
-                    plan.uploadSeconds = max(6, seconds * 0.7)
+                if let seconds = value("--seconds").flatMap(Double.init) {
+                    plan.duration = seconds
+                }
+                if let streams = value("--streams").flatMap(Int.init) {
+                    plan.parallelDownload = streams
+                    plan.parallelUpload = max(1, streams / 2)
                 }
 
                 let semaphore = DispatchSemaphore(value: 0)
                 Task.detached {
                     do {
-                        let result = try await SpeedTestRunner(transport: URLSessionTransport(), plan: plan).run()
-                        let down = String(format: "%.1f", result.downloadMbps)
-                        let up = String(format: "%.1f", result.uploadMbps)
-                        let ping = String(format: "%.1f", result.latencyMs)
-                        let peak = String(format: "%.1f", result.downloadPeakMbps)
-                        print("speedtest: \(result.server.display) · \(down) Mbps down (peak \(peak)) · \(up) Mbps up · \(ping) ms · \(result.downloadBytes / 1_000_000) MB down")
+                        var updates = 0
+                        for try await event in SpeedTestEngine().run(plan) {
+                            switch event {
+                            case .server(let server):
+                                print("speedtest: server \(server.display)")
+                            case .update:
+                                updates += 1
+                            case .finished(let result):
+                                let down = String(format: "%.1f", result.downloadMbps)
+                                let up = String(format: "%.1f", result.uploadMbps)
+                                let idle = String(format: "%.1f", result.latencyIdleMs)
+                                let loaded = result.latencyLoadedMs.map { String(format: "%.1f", $0) } ?? "—"
+                                print("speedtest: \(down) Mbps down (peak \(String(format: "%.1f", result.downloadPeakMbps))) · \(up) Mbps up · idle \(idle) ms · loaded \(loaded) ms · jitter \(String(format: "%.1f", result.jitterMs)) ms · stability \(Int(result.stabilityPercent))% · \(result.parallelStreams) streams · \(updates) updates")
+                            }
+                        }
                     } catch {
                         print("speedtest: failed — \(error)")
                     }
                     semaphore.signal()
                 }
-                _ = semaphore.wait(timeout: .now() + 180)
+                _ = semaphore.wait(timeout: .now() + 240)
                 exit(0)
             }
         }
