@@ -388,6 +388,41 @@ final class SpeedTestTests: XCTestCase {
         }
     }
 
+    private let locateTwoFixture = """
+    {"results":[
+     {"machine":"ndt-ams1.example","location":{"city":"Amsterdam","country":"NL"},
+      "urls":{"wss:///ndt/v7/download":"wss://ndt-ams1.example/ndt/v7/download","wss:///ndt/v7/upload":"wss://ndt-ams1.example/ndt/v7/upload"}},
+     {"machine":"ndt-fra2.example","location":{"city":"Frankfurt","country":"DE"},
+      "urls":{"wss:///ndt/v7/download":"wss://ndt-fra2.example/ndt/v7/download","wss:///ndt/v7/upload":"wss://ndt-fra2.example/ndt/v7/upload"}}]}
+    """
+
+    func testMLabParseAllKeepsOrderAndMachineNames() throws {
+        let servers = MLab.parseAll(Data(locateTwoFixture.utf8))
+        XCTAssertEqual(servers.map(\.server.location), ["Amsterdam", "Frankfurt"])
+        XCTAssertEqual(servers.map(\.machine), ["ndt-ams1.example", "ndt-fra2.example"])
+        XCTAssertEqual(servers.first?.server.display, "M-Lab · Amsterdam · NL")
+
+        let pinned = SpeedTestBackend.mlab(server: servers[1])
+        XCTAssertEqual(pinned.id, "mlab")
+        XCTAssertEqual(pinned.kind, .ndt7)
+        XCTAssertEqual(pinned.location, "Frankfurt")
+        XCTAssertEqual(pinned.pinnedServer, servers[1])
+        XCTAssertNotEqual(pinned, SpeedTestBackend.mlab, "a pinned backend is not the nearest-server one")
+    }
+
+    func testPinnedMLabServerSkipsLocate() async throws {
+        // The fixture's nearest is Amsterdam; pinning Frankfurt must win.
+        let servers = MLab.parseAll(Data(locateTwoFixture.utf8))
+        let link = FakeLink(rttMilliseconds: [20, 22], locate: locateTwoFixture)
+        let pinned = options(SpeedTestBackend.mlab(server: servers[1]))
+
+        let outcome = try await run(pinned, link: link)
+
+        XCTAssertEqual(outcome.result.server.display, "M-Lab · Frankfurt · DE")
+        XCTAssertEqual(outcome.result.parallelStreams, 1)
+        XCTAssertEqual(link.probeCallCount, 5)
+    }
+
     func testSilentLinkIsAnErrorNotAZero() async {
         let link = FakeLink(ticks: 0)
         do {

@@ -20,13 +20,18 @@ public struct SpeedTestBackend: Sendable, Identifiable, Equatable, Hashable {
     public var location: String
     public var kind: Kind
     public var baseURL: URL
+    /// For `.ndt7`: a server the user picked from the locate list. When set, the
+    /// engine connects to it directly instead of asking locate for the nearest one.
+    public var pinnedServer: MLabServer?
 
-    public init(id: String, name: String, location: String, kind: Kind, baseURL: URL) {
+    public init(id: String, name: String, location: String, kind: Kind, baseURL: URL,
+                pinnedServer: MLabServer? = nil) {
         self.id = id
         self.name = name
         self.location = location
         self.kind = kind
         self.baseURL = baseURL
+        self.pinnedServer = pinnedServer
     }
 }
 
@@ -69,6 +74,14 @@ public extension SpeedTestBackend {
 
     static func backend(id: String) -> SpeedTestBackend? {
         catalog.first { $0.id == id }
+    }
+
+    /// The M-Lab backend pinned to one server from the locate list.
+    static func mlab(server: MLabServer) -> SpeedTestBackend {
+        var backend = SpeedTestBackend.mlab
+        backend.pinnedServer = server
+        backend.location = server.server.location
+        return backend
     }
 
     /// A user-supplied LibreSpeed-compatible endpoint. HTTPS only: App Transport
@@ -278,7 +291,7 @@ public struct SpeedTestResult: Sendable, Equatable {
     }
 }
 
-public struct SpeedTestServer: Sendable, Equatable {
+public struct SpeedTestServer: Sendable, Equatable, Hashable {
     public var name: String
     public var location: String
     public var colo: String?
@@ -461,10 +474,21 @@ final class LatencyWatch: @unchecked Sendable {
 
 // MARK: - M-Lab NDT7 locate
 
-public struct MLabServer: Sendable, Equatable {
+public struct MLabServer: Sendable, Equatable, Hashable, Identifiable {
     public var server: SpeedTestServer
     public var download: URL
     public var upload: URL
+    /// Hostname of the measurement machine, e.g. ndt-mlab2-zrh03...
+    public var machine: String
+
+    public var id: String { machine.isEmpty ? download.absoluteString : machine }
+
+    public init(server: SpeedTestServer, download: URL, upload: URL, machine: String = "") {
+        self.server = server
+        self.download = download
+        self.upload = upload
+        self.machine = machine
+    }
 }
 
 public enum MLab {
@@ -488,22 +512,35 @@ public enum MLab {
 
     /// Nearest NDT7 server. The locate service answers with `wss://` URLs that
     /// already carry an access token, plus the city and country to display.
+    /// Every server locate named, nearest first.
+    public static func parseAll(_ data: Data) -> [MLabServer] {
+        guard let response = try? JSONDecoder().decode(Response.self, from: data) else { return [] }
+        return response.results.compactMap { result in
+            let downloadString = result.urls["wss:///ndt/v7/download"] ?? result.urls["ws:///ndt/v7/download"]
+            let uploadString = result.urls["wss:///ndt/v7/upload"] ?? result.urls["ws:///ndt/v7/upload"]
+            guard let downloadString, let uploadString,
+                  let download = URL(string: downloadString),
+                  let upload = URL(string: uploadString) else { return nil }
+            return MLabServer(server: SpeedTestServer(name: "M-Lab",
+                                                      location: result.location?.city ?? "",
+                                                      country: result.location?.country),
+                              download: download,
+                              upload: upload,
+                              machine: result.machine ?? "")
+        }
+    }
+
     public static func parse(_ data: Data) -> MLabServer? {
-        guard let response = try? JSONDecoder().decode(Response.self, from: data),
-              let first = response.results.first else { return nil }
-        let downloadString = first.urls["wss:///ndt/v7/download"] ?? first.urls["ws:///ndt/v7/download"]
-        let uploadString = first.urls["wss:///ndt/v7/upload"] ?? first.urls["ws:///ndt/v7/upload"]
-        guard let downloadString, let uploadString,
-              let download = URL(string: downloadString), let upload = URL(string: uploadString) else { return nil }
-        return MLabServer(server: SpeedTestServer(name: "M-Lab",
-                                                  location: first.location?.city ?? "",
-                                                  country: first.location?.country),
-                          download: download, upload: upload)
+        parseAll(data).first
+    }
+
+    static func locateAll(link: any SpeedTestLink) async -> [MLabServer] {
+        guard let data = try? await link.fetch(locateURL) else { return [] }
+        return parseAll(data)
     }
 
     static func locate(link: any SpeedTestLink) async -> MLabServer? {
-        guard let data = try? await link.fetch(locateURL) else { return nil }
-        return parse(data)
+        await locateAll(link: link).first
     }
 }
 
@@ -563,6 +600,15 @@ public struct SpeedTestEngine: Sendable {
         let backend = options.backend
         switch backend.kind {
         case .ndt7:
+            if let pinned = backend.pinnedServer {
+                return Targets(server: pinned.server,
+                               download: pinned.download,
+                               upload: pinned.upload,
+                               latency: pinned.download,
+                               parallelDownload: 1,
+                               parallelUpload: 1,
+                               probeDuringLoad: false)
+            }
             guard let located = await MLab.locate(link: link) else { throw SpeedTestError.noServer }
             return Targets(server: located.server,
                            download: located.download,
@@ -862,6 +908,7 @@ public struct SpeedTestEngine: Sendable {
         case .libreSpeed:
             return SpeedTestServer(name: backend.name, location: backend.location)
         case .ndt7:
+            if let pinned = backend.pinnedServer { return pinned.server }
             let located = await MLab.locate(link: link)
             return located?.server ?? SpeedTestServer(name: backend.name, location: backend.location)
         }

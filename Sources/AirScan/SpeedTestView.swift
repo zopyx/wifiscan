@@ -21,16 +21,19 @@ struct SpeedTestView: View {
     @State private var picker: PickerKind?
     @State private var customURL = ""
     @State private var customError: String?
+    @State private var mlabServers: [MLabServer] = []
     @Environment(\.snapshotMode) private var snapshot
 
     init(preview: SpeedTestResult? = nil,
          previewUpdates: [SpeedTestUpdate] = [],
          showsOptions: Bool = false,
-         showsServerMenu: Bool = false) {
+         showsServerMenu: Bool = false,
+         previewMLabServers: [MLabServer] = []) {
         self.preview = preview
         self.previewUpdates = previewUpdates
         _showOptions = State(initialValue: showsOptions)
         _picker = State(initialValue: showsServerMenu ? .server : nil)
+        _mlabServers = State(initialValue: previewMLabServers)
     }
 
     private var shownResult: SpeedTestResult? { preview ?? result }
@@ -122,7 +125,12 @@ struct SpeedTestView: View {
             Spacer(minLength: 8)
 
             Button {
-                picker = picker == .server ? nil : .server
+                if picker == .server {
+                    picker = nil
+                } else {
+                    picker = .server
+                    loadMLabServers()
+                }
             } label: {
                 chip(symbol: "server.rack", title: options.backend.name, detail: "server")
             }
@@ -148,6 +156,23 @@ struct SpeedTestView: View {
                     row(title: candidate.name, detail: candidate.location, selected: candidate == options.backend) {
                         options.backend = candidate
                         picker = nil
+                    }
+                }
+                if !mlabServers.isEmpty {
+                    divider
+                    Text("M-LAB SERVERS")
+                        .font(.mono(8, .semibold))
+                        .kerning(0.7)
+                        .foregroundStyle(Palette.textTertiary)
+                        .padding(.horizontal, 9)
+                        .padding(.top, 2)
+                    ForEach(mlabServers) { candidate in
+                        row(title: "M-Lab · \(candidate.server.location.isEmpty ? candidate.machine : candidate.server.location)",
+                            detail: mlabDetail(candidate),
+                            selected: options.backend.pinnedServer == candidate) {
+                            options.backend = .mlab(server: candidate)
+                            picker = nil
+                        }
                     }
                 }
                 divider
@@ -195,6 +220,23 @@ struct SpeedTestView: View {
                 .padding(.vertical, 6)
                 .background(RoundedRectangle(cornerRadius: 6).fill(Palette.surface))
                 .onSubmit { applyCustomServer() }
+        }
+    }
+
+    /// "CH · ndt-mlab2-zrh03" — enough to tell two servers in one city apart.
+    private func mlabDetail(_ candidate: MLabServer) -> String {
+        let host = candidate.machine.split(separator: ".").first.map(String.init) ?? ""
+        let country = candidate.server.country ?? ""
+        return country.isEmpty ? host : "\(country) · \(host)"
+    }
+
+    /// Locate is fetched when the menu opens, not at launch: no request happens
+    /// unless the user is actually choosing a server.
+    private func loadMLabServers() {
+        guard mlabServers.isEmpty, preview == nil else { return }
+        Task { @MainActor in
+            guard let data = try? await URLSessionLink().fetch(MLab.locateURL) else { return }
+            mlabServers = MLab.parseAll(data)
         }
     }
 

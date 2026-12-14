@@ -148,7 +148,8 @@ public enum HelpContent {
             ]),
             HelpSection(heading: "Options", paragraphs: [
                 "Duration sets how long each direction runs. Parallel streams trades politeness for accuracy: one stream can be capped per connection while four or six saturate the line. Direction limits the test to Download or Upload.",
-                "The server menu lists Cloudflare's anycast edge, M-Lab's NDT7 service (it resolves the nearest server through locate.measurementlab.net and is single-connection by design), two fixed LibreSpeed servers, or your own HTTPS LibreSpeed endpoint: paste its base URL into the field and choose Use custom server.",
+                "The server menu lists Cloudflare's anycast edge, M-Lab's NDT7 service, two fixed LibreSpeed servers, or your own HTTPS LibreSpeed endpoint: paste its base URL into the field and choose Use custom server.",
+                "Choosing M-Lab fetches the nearest servers from locate.measurementlab.net and lists them under the M-Lab entries — pick a city to pin that server, or leave the plain M-Lab entry selected to always take the nearest one. NDT7 is single-connection by design.",
                 "With M-Lab, latency under load comes from the server's own TCP measurements (TCPInfo RTT) rather than a second probe connection, so the Under load figure appears even though no extra request runs."
             ]),
             HelpSection(heading: "What leaves your Mac", paragraphs: [

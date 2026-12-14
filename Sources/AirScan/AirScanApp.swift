@@ -94,8 +94,25 @@ private enum SnapshotHook {
                     plan.parallelUpload = max(1, streams / 2)
                 }
 
+                let mlabQuery = value("--mlab")
+                let basePlan = plan
                 let semaphore = DispatchSemaphore(value: 0)
                 Task.detached {
+                    var plan = basePlan
+                    if let query = mlabQuery {
+                        // Pick a specific M-Lab server from the locate list by city or
+                        // hostname fragment, so a pinned choice can be verified headless.
+                        let needle = query.lowercased()
+                        let servers = (try? await URLSessionLink().fetch(MLab.locateURL)).map(MLab.parseAll) ?? []
+                        if let match = servers.first(where: {
+                            $0.server.location.lowercased().contains(needle)
+                                || $0.machine.lowercased().contains(needle)
+                        }) {
+                            plan.backend = .mlab(server: match)
+                        } else {
+                            print("speedtest: no M-Lab server matches '\(query)' among \(servers.count)")
+                        }
+                    }
                     do {
                         var updates = 0
                         for try await event in SpeedTestEngine().run(plan) {

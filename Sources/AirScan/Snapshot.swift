@@ -162,6 +162,28 @@ enum Snapshot {
         speedMenu.speedTestPreviewShowsServerMenu = true
         render(RootView(model: speedMenu), name: "13c-speedtest-server-menu.png", size: windowSize, to: dir)
 
+        // 13d — the same menu with the M-Lab server list locate returned
+        let mlabMenu = demoModel()
+        mlabMenu.section = .speedTest
+        mlabMenu.speedTestPreview = .sample
+        mlabMenu.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
+        mlabMenu.speedTestPreviewShowsServerMenu = true
+        mlabMenu.speedTestPreviewMLabServers = [
+            MLabServer(server: SpeedTestServer(name: "M-Lab", location: "Zurich", country: "CH"),
+                       download: URL(string: "wss://ndt-mlab2-zrh03.example/ndt/v7/download")!,
+                       upload: URL(string: "wss://ndt-mlab2-zrh03.example/ndt/v7/upload")!,
+                       machine: "ndt-mlab2-zrh03.mlab-oti.measurement-lab.org"),
+            MLabServer(server: SpeedTestServer(name: "M-Lab", location: "Frankfurt", country: "DE"),
+                       download: URL(string: "wss://ndt-fra396982.example/ndt/v7/download")!,
+                       upload: URL(string: "wss://ndt-fra396982.example/ndt/v7/upload")!,
+                       machine: "ndt-fra396982-229f6875.googleoim.autojoin.measurement-lab.org"),
+            MLabServer(server: SpeedTestServer(name: "M-Lab", location: "Amsterdam", country: "NL"),
+                       download: URL(string: "wss://ndt-ams123.example/ndt/v7/download")!,
+                       upload: URL(string: "wss://ndt-ams123.example/ndt/v7/upload")!,
+                       machine: "ndt-ams123-931ce2d5.equinix.autojoin.measurement-lab.org"),
+        ]
+        render(RootView(model: mlabMenu), name: "13d-speedtest-mlab-servers.png", size: windowSize, to: dir)
+
         print("snapshots written to \(dir.path)")
     }
 

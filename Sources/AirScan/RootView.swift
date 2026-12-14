@@ -43,7 +43,8 @@ struct RootView: View {
                     SpeedTestView(preview: model.speedTestPreview,
                                   previewUpdates: model.speedTestPreviewUpdates,
                                   showsOptions: model.speedTestPreviewShowsOptions,
-                                  showsServerMenu: model.speedTestPreviewShowsServerMenu)
+                                  showsServerMenu: model.speedTestPreviewShowsServerMenu,
+                                  previewMLabServers: model.speedTestPreviewMLabServers)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
