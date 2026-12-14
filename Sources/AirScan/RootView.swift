@@ -42,7 +42,8 @@ struct RootView: View {
                 case .speedTest:
                     SpeedTestView(preview: model.speedTestPreview,
                                   previewUpdates: model.speedTestPreviewUpdates,
-                                  showsOptions: model.speedTestPreviewShowsOptions)
+                                  showsOptions: model.speedTestPreviewShowsOptions,
+                                  showsServerMenu: model.speedTestPreviewShowsServerMenu)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

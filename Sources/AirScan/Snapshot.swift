@@ -154,6 +154,14 @@ enum Snapshot {
         speedOptions.speedTestPreviewShowsOptions = true
         render(RootView(model: speedOptions), name: "13b-speedtest-options.png", size: windowSize, to: dir)
 
+        // 13c — provider menu open, to prove the panel is opaque over the page
+        let speedMenu = demoModel()
+        speedMenu.section = .speedTest
+        speedMenu.speedTestPreview = .sample
+        speedMenu.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
+        speedMenu.speedTestPreviewShowsServerMenu = true
+        render(RootView(model: speedMenu), name: "13c-speedtest-server-menu.png", size: windowSize, to: dir)
+
         print("snapshots written to \(dir.path)")
     }
 

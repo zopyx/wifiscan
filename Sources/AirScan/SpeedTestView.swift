@@ -21,13 +21,16 @@ struct SpeedTestView: View {
     @State private var picker: PickerKind?
     @State private var customURL = ""
     @State private var customError: String?
+    @Environment(\.snapshotMode) private var snapshot
 
     init(preview: SpeedTestResult? = nil,
          previewUpdates: [SpeedTestUpdate] = [],
-         showsOptions: Bool = false) {
+         showsOptions: Bool = false,
+         showsServerMenu: Bool = false) {
         self.preview = preview
         self.previewUpdates = previewUpdates
         _showOptions = State(initialValue: showsOptions)
+        _picker = State(initialValue: showsServerMenu ? .server : nil)
     }
 
     private var shownResult: SpeedTestResult? { preview ?? result }
@@ -81,6 +84,9 @@ struct SpeedTestView: View {
 
             VStack(alignment: .leading, spacing: 14) {
                 header
+                    // VStack paints in declaration order: without this the gauge and
+                    // the stat cards are drawn over the provider menu.
+                    .zIndex(2)
                 HStack(alignment: .top, spacing: 20) {
                     gauge
                     metrics
@@ -145,14 +151,7 @@ struct SpeedTestView: View {
                     }
                 }
                 divider
-                TextField("https://speed.example.org/backend", text: $customURL)
-                    .textFieldStyle(.plain)
-                    .font(.mono(10, .medium))
-                    .foregroundStyle(Palette.text)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(Palette.surface))
-                    .onSubmit { applyCustomServer() }
+                customServerField
                 HStack(spacing: 6) {
                     Button("Use custom server") { applyCustomServer() }
                         .buttonStyle(GhostButtonStyle(tint: Palette.mint))
@@ -167,11 +166,35 @@ struct SpeedTestView: View {
             }
             .padding(5)
             .frame(width: 300, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.ink.opacity(0.97)))
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.inkRaised))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 1))
-            .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
+            .shadow(color: .black.opacity(0.55), radius: 18, y: 8)
             .offset(y: 34)
             .zIndex(10)
+        }
+    }
+
+    /// A real `TextField` in the app; in snapshot mode a drawn stand-in, because
+    /// AppKit-backed fields rasterise as yellow blocks.
+    @ViewBuilder
+    private var customServerField: some View {
+        if snapshot {
+            Text("https://speed.example.org/backend")
+                .font(.mono(10, .medium))
+                .foregroundStyle(Palette.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Palette.surface))
+        } else {
+            TextField("https://speed.example.org/backend", text: $customURL)
+                .textFieldStyle(.plain)
+                .font(.mono(10, .medium))
+                .foregroundStyle(Palette.text)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Palette.surface))
+                .onSubmit { applyCustomServer() }
         }
     }
 

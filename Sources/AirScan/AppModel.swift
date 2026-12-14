@@ -222,6 +222,7 @@ final class AppModel {
     var speedTestPreview: SpeedTestResult?
     var speedTestPreviewUpdates: [SpeedTestUpdate] = []
     var speedTestPreviewShowsOptions = false
+    var speedTestPreviewShowsServerMenu = false
 
     private var scanner: WiFiScanning
     private let permission = LocationPermission()
