@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 GROUP_NAME = "Internal Testers"
-WHAT_TO_TEST = """Wifi AirScan 1.0.2 — please look at:
+WHAT_TO_TEST = """Wifi AirScan 1.0.3 — please look at:
 
 • Speed test (sidebar): pick Cloudflare, M-Lab (nearest or a specific city) or Clouvider; watch the tachometer and chart while it runs; check the idle vs under-load latency figures and that "Run again" works.
 • Options drawer: duration 5/10/20 s, parallel streams 1–8, direction both/download/upload.

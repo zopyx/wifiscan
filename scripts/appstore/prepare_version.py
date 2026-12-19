@@ -19,7 +19,7 @@ RELEASED_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NE
                    "WAITING_FOR_REVIEW", "PROCESSING_FOR_APP_STORE", "READY_FOR_REVIEW")
 
 WHATS_NEW = {
-    "en-GB": """Wifi AirScan 1.0.2
+    "en-GB": """Wifi AirScan 1.0.3
 
 • New speed test in the sidebar: download, upload and latency against Cloudflare, M-Lab NDT7 or two LibreSpeed servers. Each direction runs 5, 10 or 20 seconds over several connections in parallel, with a live tachometer, a reading chart and latency measured under load (bufferbloat).
 • Pick the server: Cloudflare's nearest edge, any of M-Lab's nearby NDT7 servers, a fixed LibreSpeed endpoint, or your own HTTPS LibreSpeed server.
@@ -27,7 +27,7 @@ WHATS_NEW = {
 • Help gained a speed-test topic; the speed test is a permanent sidebar item.
 
 The speed test is the only feature that contacts a server, and only when you start it. No account, no analytics, no tracking.""",
-    "de-DE": """Wifi AirScan 1.0.2
+    "de-DE": """Wifi AirScan 1.0.3
 
 • Neuer Speedtest in der Seitenleiste: Download, Upload und Latenz gegen Cloudflare, M-Lab NDT7 oder zwei LibreSpeed-Server. Jede Richtung läuft 5, 10 oder 20 Sekunden über mehrere parallele Verbindungen, mit Live-Tacho, Verlaufskurve und Latenz unter Last (Bufferbloat).
 • Server wählbar: Cloudflares nächstgelegener Edge, jeder nahe M-Lab-NDT7-Server, ein fester LibreSpeed-Endpunkt oder ein eigener HTTPS-LibreSpeed-Server.

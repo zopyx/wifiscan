@@ -46,27 +46,38 @@ for line in out.splitlines():
 if proc.returncode != 0:
     sys.exit(f"transporter exited {proc.returncode}")
 
-print("\nwaiting for the build to be processed by App Store Connect …")
+# Poll for the specific build number, not just "some build is VALID": older
+# builds of this app are VALID too, so an all-VALID check returns before the
+# upload has even appeared and reports success while the new build processes.
+version_sh = open(os.path.join(ROOT, "scripts", "version.sh")).read()
+expected_build = None
+for line in version_sh.splitlines():
+    if line.startswith("APP_BUILD="):
+        expected_build = line.split("=", 1)[1].strip().strip('"')
+if not expected_build:
+    sys.exit("APP_BUILD not found in scripts/version.sh")
+print(f"\nwaiting for build {expected_build} to be processed by App Store Connect …")
 seen = set()
 deadline = time.time() + 30 * 60
-last_state = None
 while time.time() < deadline:
     builds = client.get(f"/builds?filter[app]={app['id']}&limit=5&sort=-uploadedDate").get("data", [])
+    mine = next((b for b in builds if b["attributes"].get("version") == expected_build), None)
     for build in builds:
         attrs = build["attributes"]
         state = attrs.get("processingState")
-        if build["id"] in seen and state == last_state:
+        if build["id"] in seen:
             continue
         seen.add(build["id"])
-        last_state = state
         print(f"  build {attrs.get('version')} ({build['id'][:8]}) "
               f"state={state} uploaded={attrs.get('uploadedDate')} "
               f"expired={attrs.get('expired')}")
-    if builds and all(b["attributes"].get("processingState") == "VALID" for b in builds):
-        print("\n✓ build is VALID and ready to attach to version 1.0")
-        sys.exit(0)
-    if builds and any(b["attributes"].get("processingState") == "INVALID" for b in builds):
-        sys.exit("\n✗ build is INVALID — see App Store Connect for the rejection reason")
+    if mine is not None:
+        state = mine["attributes"].get("processingState")
+        if state == "VALID":
+            print(f"\n✓ build {expected_build} is VALID and ready to attach")
+            sys.exit(0)
+        if state == "INVALID":
+            sys.exit(f"\n✗ build {expected_build} is INVALID — see App Store Connect for the rejection reason")
     time.sleep(30)
 
 print("\nstill processing after 30 minutes — check App Store Connect")
