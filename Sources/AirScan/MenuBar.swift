@@ -15,7 +15,7 @@ final class MenuBarMonitor {
     var labelText: String {
         guard let snapshot else { return "Wifi AirScan" }
         guard snapshot.powerOn else { return t("Wi-Fi off") }
-        return "\(snapshot.rssi) dBm · \(snapshot.channel)"
+        return "\(signalText(snapshot.rssi)) · \(snapshot.channel)"
     }
 
     func setEnabled(_ enabled: Bool) {
@@ -65,7 +65,7 @@ struct MenuBarPanel: View {
             if let snap = monitor.snapshot, snap.powerOn {
                 Text(snap.ssid ?? t("Name hidden"))
                     .font(.system(size: 12, weight: .semibold))
-                Text("\(snap.rssi) dBm · \(t("Channel")) \(snap.channel) · \(snap.widthMHz) MHz")
+                Text("\(signalText(snap.rssi)) · \(t("Channel")) \(snap.channel) · \(snap.widthMHz) MHz")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                 Text("SNR \(snap.snr) dB · \(snap.band.short) · \(snap.phy ?? "—")")

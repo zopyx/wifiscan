@@ -13,6 +13,14 @@ final class AppPreferencesTests: XCTestCase {
         XCTAssertLessThanOrEqual(scales.last!, 2.0, "a scale beyond 2× would break every fixed-width layout")
     }
 
+    func testSignalDisplayMapsRSSIOrQuality() {
+        XCTAssertEqual(SignalDisplay.allCases.map(\.title), ["dBm", "%"])
+        XCTAssertEqual(SignalDisplay.dBm.value(for: -52), -52)
+        XCTAssertEqual(SignalDisplay.percent.value(for: -52), SignalScale.quality(for: -52))
+        XCTAssertEqual(SignalDisplay.percent.value(for: -40), 100)
+        XCTAssertEqual(SignalDisplay.percent.value(for: -95), 10)
+    }
+
     func testAppearanceChoicesRoundTripThroughTheirRawValues() {
         for choice in AppAppearance.allCases {
             XCTAssertEqual(AppAppearance(rawValue: choice.rawValue), choice)

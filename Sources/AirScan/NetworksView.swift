@@ -988,7 +988,7 @@ struct NetworkRow: View {
             // Signal
             HStack(spacing: 7) {
                 SignalBars(rssi: network.rssi, height: 15)
-                Text("\(network.rssi)")
+                Text(signalShort(network.rssi))
                     .scalableFont(12, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.signalColor(network.rssi))
             }

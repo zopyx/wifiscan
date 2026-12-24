@@ -176,7 +176,7 @@ struct SidebarView: View {
 
             HStack(spacing: 8) {
                 SignalBars(rssi: rssi, height: 11)
-                Text("\(rssi) dBm")
+                Text(signalText(rssi))
                     .scalableFont(12, .medium, design: .monospaced)
                     .foregroundStyle(Palette.textSecondary)
                 Spacer(minLength: 0)

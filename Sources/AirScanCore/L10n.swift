@@ -6,6 +6,16 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
     case english = "en"
     case german = "de"
     case french = "fr"
+    case spanish = "es"
+    case italian = "it"
+    case portuguese = "pt"
+    case dutch = "nl"
+    case japanese = "ja"
+    case chinese = "zh"
+    case korean = "ko"
+    case russian = "ru"
+    case turkish = "tr"
+    case polish = "pl"
 
     public var id: String { rawValue }
 
@@ -15,6 +25,16 @@ public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
         case .english: return "English"
         case .german: return "Deutsch"
         case .french: return "Français"
+        case .spanish: return "Español"
+        case .italian: return "Italiano"
+        case .portuguese: return "Português"
+        case .dutch: return "Nederlands"
+        case .japanese: return "日本語"
+        case .chinese: return "简体中文"
+        case .korean: return "한국어"
+        case .russian: return "Русский"
+        case .turkish: return "Türkçe"
+        case .polish: return "Polski"
         }
     }
 
@@ -36,6 +56,7 @@ public enum L10n {
         case .english: return english
         case .german: return L10nTables.german[english] ?? english
         case .french: return L10nTables.french[english] ?? english
+        default: return L10nTablesMulti.table(language)[english] ?? english
         }
     }
 
@@ -44,6 +65,7 @@ public enum L10n {
         case .english: return [:]
         case .german: return L10nTables.german
         case .french: return L10nTables.french
+        default: return L10nTablesMulti.table(language)
         }
     }
 }

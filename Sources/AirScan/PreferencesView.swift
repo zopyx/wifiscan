@@ -48,6 +48,13 @@ final class AppSettings {
         }
     }
 
+    var signalDisplay: SignalDisplay {
+        didSet {
+            guard signalDisplay != oldValue else { return }
+            save()
+        }
+    }
+
     var textScale: CGFloat { CGFloat(textSize.scale) }
 
     /// ⌘+ / ⌘− walk through the text sizes without opening Preferences.
@@ -63,6 +70,7 @@ final class AppSettings {
     private static let languageKey = "AirScan.language"
     private static let menuBarKey = "AirScan.showMenuBar"
     private static let alertsKey = "AirScan.alertsEnabled"
+    private static let signalDisplayKey = "AirScan.signalDisplay"
 
     init() {
         let defaults = UserDefaults.standard
@@ -74,6 +82,8 @@ final class AppSettings {
             .flatMap(AppLanguage.init(rawValue:)) ?? AppLanguage.matching(preferred: Locale.preferredLanguages)
         showMenuBar = defaults.object(forKey: Self.menuBarKey) as? Bool ?? true
         alertsEnabled = defaults.bool(forKey: Self.alertsKey)
+        signalDisplay = defaults.string(forKey: Self.signalDisplayKey)
+            .flatMap(SignalDisplay.init(rawValue:)) ?? .dBm
         MenuBarMonitor.shared.setEnabled(showMenuBar)
     }
 
@@ -84,6 +94,7 @@ final class AppSettings {
         defaults.set(language.rawValue, forKey: Self.languageKey)
         defaults.set(showMenuBar, forKey: Self.menuBarKey)
         defaults.set(alertsEnabled, forKey: Self.alertsKey)
+        defaults.set(signalDisplay.rawValue, forKey: Self.signalDisplayKey)
     }
 
     /// One AppKit switch covers every window, the menu bar and the Settings panel —
@@ -106,6 +117,25 @@ final class AppSettings {
 @MainActor
 func t(_ english: String) -> String {
     L10n.text(english, AppSettings.shared.language)
+}
+
+/// RSSI formatted per the signal-display preference, without unit ("−52" or "82%").
+@MainActor
+func signalShort(_ rssi: Int) -> String {
+    switch AppSettings.shared.signalDisplay {
+    case .dBm: return rssi < 0 ? "−\(abs(rssi))" : "\(rssi)"
+    case .percent: return "\(SignalScale.quality(for: rssi))%"
+    }
+}
+
+@MainActor
+func signalUnit(_ rssi: Int) -> String {
+    AppSettings.shared.signalDisplay == .dBm ? "dBm" : "%"
+}
+
+@MainActor
+func signalText(_ rssi: Int) -> String {
+    AppSettings.shared.signalDisplay == .dBm ? "\(rssi) dBm" : "\(SignalScale.quality(for: rssi)) %"
 }
 
 /// The Preferences window, reachable with ⌘, like every other macOS app.
@@ -154,12 +184,28 @@ struct PreferencesView: View {
                 }
 
                 section(t("Language")) {
-                    HStack(spacing: 8) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 4),
+                              alignment: .leading, spacing: 6) {
                         ForEach(AppLanguage.allCases) { choice in
                             choiceChip(choice.title, selected: settings.language == choice, icon: nil) {
                                 settings.language = choice
                             }
                         }
+                    }
+                }
+
+                section(t("Signal display")) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 8) {
+                            ForEach(SignalDisplay.allCases) { choice in
+                                choiceChip(choice.title, selected: settings.signalDisplay == choice, icon: nil) {
+                                    settings.signalDisplay = choice
+                                }
+                            }
+                        }
+                        Text(t("Show signal strength in dBm or as a percentage."))
+                            .scalableFont(10.5, .medium)
+                            .foregroundStyle(Palette.textTertiary)
                     }
                 }
 
@@ -191,7 +237,7 @@ struct PreferencesView: View {
             }
             .padding(22)
         }
-        .frame(width: 470, height: 560)
+        .frame(width: 520, height: 660)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

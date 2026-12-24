@@ -175,11 +175,11 @@ struct InspectorView: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(rssiText(network.rssi))
+                            Text(signalShort(network.rssi))
                                 .scalableFont(34, .bold, design: .rounded)
                                 .monospacedDigit()
                                 .foregroundStyle(tint)
-                            Text("dBm")
+                            Text(signalUnit(network.rssi))
                                 .scalableFont(11, .semibold)
                                 .foregroundStyle(Palette.textSecondary)
                         }
