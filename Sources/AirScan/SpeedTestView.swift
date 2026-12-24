@@ -595,15 +595,30 @@ struct SpeedTestView: View {
             Button {
                 running ? stop() : start()
             } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: 7) {
                     Image(systemName: running ? "stop.fill" : "bolt.fill")
-                        .scalableFont(11, .bold)
-                    Text(running ? "Stop" : (shownResult == nil ? "Start test" : "Run again"))
+                        .scalableFont(13, .bold)
+                    Text(t(running ? "Stop" : (shownResult == nil ? "Start test" : "Run again")))
+                        .scalableFont(14, .bold, design: .rounded)
                 }
+                .foregroundStyle(running ? Color.white : Palette.ink)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 11)
+                .background(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .fill(running ? AnyShapeStyle(Palette.rose) : AnyShapeStyle(Palette.accentGradient))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 11, style: .continuous)
+                        .strokeBorder(Palette.wash(0.25), lineWidth: 1)
+                )
+                .shadow(color: (running ? Palette.rose : Palette.cyan).opacity(0.35), radius: 10, y: 3)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(AccentButtonStyle(compact: true))
+            .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
             .disabled(preview != nil)
+            .opacity(preview != nil ? 0.6 : 1)
 
             HStack(spacing: 6) {
                 if running {
