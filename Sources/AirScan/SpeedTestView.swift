@@ -808,6 +808,8 @@ struct TachoGauge: View {
         // The pivot sits at 55 % of the height and the needle sweeps the 270° arc,
         // so the readout belongs in the open wedge below it — not on the pivot.
         .offset(y: 86)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label) \(displayValue) Mbps")
     }
 
     private let startAngle: Double = 135

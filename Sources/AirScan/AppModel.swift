@@ -206,6 +206,7 @@ final class AppModel {
     var location: LocationAccess = .unknown
     var demoMode = false
     var history = SignalHistory()
+    private var channelWatch = ChannelWatch()
     var autoRefresh: AutoRefresh = .off
     var section: AppSection = .networks
     var inspectorVisible = true
@@ -354,6 +355,11 @@ final class AppModel {
             self.selectedID = nil
         }
         state = .ready
+
+        // Channel hops and new loud neighbours are the changes worth a
+        // notification; AlertCenter is a no-op unless the user enabled alerts.
+        let alerts = channelWatch.evaluate(networks: result.networks, connected: interface)
+        if !alerts.isEmpty { AlertCenter.post(alerts) }
 
         // CoreWLAN can answer the very first scan of a freshly launched process
         // before the Location session is wired up, handing back redacted names.
@@ -553,6 +559,31 @@ final class AppModel {
         do {
             try csv.write(to: target, atomically: true, encoding: .utf8)
             showToast("Exported \(rows.count) networks to \(target.lastPathComponent)")
+            return target
+        } catch {
+            showToast("Export failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    /// Whole signal history as CSV — what a walk-through survey produces.
+    @discardableResult
+    func exportHistory(to url: URL? = nil) -> URL? {
+        let csv = HistoryCSV.string(for: history)
+        let target: URL
+        if let url {
+            target = url
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "AirScan-history.csv"
+            panel.allowedContentTypes = [.commaSeparatedText]
+            panel.title = t("Export Signal History…")
+            guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
+            target = chosen
+        }
+        do {
+            try csv.write(to: target, atomically: true, encoding: .utf8)
+            showToast("Exported history for \(history.records.count) networks")
             return target
         } catch {
             showToast("Export failed: \(error.localizedDescription)")
