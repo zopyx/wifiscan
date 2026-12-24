@@ -22,24 +22,52 @@ enum Snapshot {
     /// App Store accepts for macOS.
     static func renderAppStoreShots(into dir: URL) {
         let size = CGSize(width: 1440, height: 900)
+        let saved = AppSettings.shared.language
 
-        let main = demoModel()
-        main.appStorePresentation = true
-        render(RootView(model: main), name: "airscan-store-1-networks.png", size: size, to: dir, rowLimit: 11)
+        // 2880x1800 (2x) per screenshot; English for en-GB, German for de-DE.
+        for (language, tag) in [(AppLanguage.english, "en"), (AppLanguage.german, "de")] {
+            AppSettings.shared.language = language
 
-        let channels = demoModel()
-        channels.appStorePresentation = true
-        channels.section = .channels
-        channels.channelsBand = .band5
-        channels.inspectorVisible = false
-        render(RootView(model: channels), name: "airscan-store-2-channels.png", size: size, to: dir)
+            let main = demoModel()
+            main.appStorePresentation = true
+            render(RootView(model: main), name: "airscan-store-1-networks-\(tag).png",
+                   size: size, to: dir, rowLimit: 11)
 
-        let combined = demoModel()
-        combined.appStorePresentation = true
-        combined.setShowChannelsPanel(true)
-        combined.channelsBand = .band24
-        render(RootView(model: combined), name: "airscan-store-3-combined.png", size: size, to: dir, rowLimit: 9)
+            let channels = demoModel()
+            channels.appStorePresentation = true
+            channels.section = .channels
+            channels.channelsBand = .band5
+            channels.inspectorVisible = false
+            render(RootView(model: channels), name: "airscan-store-2-channels-\(tag).png",
+                   size: size, to: dir)
 
+            let combined = demoModel()
+            combined.appStorePresentation = true
+            combined.setShowChannelsPanel(true)
+            combined.channelsBand = .band24
+            render(RootView(model: combined), name: "airscan-store-3-combined-\(tag).png",
+                   size: size, to: dir, rowLimit: 9)
+
+            let speed = demoModel()
+            speed.appStorePresentation = true
+            speed.section = .speedTest
+            speed.speedTestPreview = .sample
+            speed.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
+            render(RootView(model: speed), name: "airscan-store-4-speedtest-\(tag).png",
+                   size: size, to: dir)
+
+            let inspector = demoModel()
+            inspector.appStorePresentation = true
+            render(InspectorView(model: inspector), name: "airscan-store-5-inspector-\(tag).png",
+                   size: CGSize(width: Metrics.inspectorWidth, height: 900), to: dir,
+                   background: Palette.ink)
+
+            let light = demoModel()
+            light.appStorePresentation = true
+            render(RootView(model: light), name: "airscan-store-6-light-\(tag).png", size: size, to: dir,
+                   background: Color(red: 0.965, green: 0.973, blue: 0.984), rowLimit: 11, scheme: .light)
+        }
+        AppSettings.shared.language = saved
         print("app store screenshots written to \(dir.path)")
     }
 
