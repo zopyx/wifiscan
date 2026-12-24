@@ -4,5 +4,5 @@
 # App Store Connect requires a new build number for every upload of the same
 # marketing version, so bump APP_BUILD for every upload and APP_VERSION when the
 # user-visible version changes.
-APP_VERSION="1.0.3"
-APP_BUILD="5"
+APP_VERSION="1.1.0"
+APP_BUILD="6"

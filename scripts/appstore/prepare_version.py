@@ -19,7 +19,7 @@ RELEASED_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NE
                    "WAITING_FOR_REVIEW", "PROCESSING_FOR_APP_STORE", "READY_FOR_REVIEW")
 
 WHATS_NEW = {
-    "en-GB": """Wifi AirScan 1.0.3
+    "en-GB": """Wifi AirScan 1.1.0
 
 • New Preferences window: appearance (System, Light or Dark) and interface text size (Standard, Large, Larger, Largest) — ⌘+ and ⌘− step the size without opening it.
 • The whole interface runs through one text scale, and the sidebar, the "At a glance" card and the speed-test cards start larger than before.
@@ -28,7 +28,7 @@ WHATS_NEW = {
 • Speed-test options such as duration, parallel streams and direction are localised with the rest of the interface.
 
 The speed test is the only feature that contacts a server, and only when you start it. No account, no analytics, no tracking.""",
-    "de-DE": """Wifi AirScan 1.0.3
+    "de-DE": """Wifi AirScan 1.1.0
 
 • Neues Einstellungsfenster: Erscheinungsbild (System, Hell oder Dunkel) und Textgröße (Standard, Groß, Größer, Am größten) — ⌘+ und ⌘− ändern die Größe ohne Umweg.
 • Die gesamte Oberfläche läuft über eine Textskala; Seitenleiste, „Auf einen Blick“ und die Speedtest-Karten starten größer als zuvor.
