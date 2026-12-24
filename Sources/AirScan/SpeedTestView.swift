@@ -295,6 +295,41 @@ struct SpeedTestView: View {
             .animation(.easeOut(duration: 0.22), value: needleValue)
     }
 
+    // MARK: Primary action
+
+    /// Sits directly under the stat cards, full column width: the one control
+    /// people reach for must not hide at the bottom of the page.
+    private var actionButton: some View {
+        Button {
+            running ? stop() : start()
+        } label: {
+            HStack(spacing: 7) {
+                Image(systemName: running ? "stop.fill" : "bolt.fill")
+                    .scalableFont(13, .bold)
+                Text(t(running ? "Stop" : (shownResult == nil ? "Start test" : "Run again")))
+                    .scalableFont(14, .bold, design: .rounded)
+            }
+            .foregroundStyle(running ? Color.white : Palette.ink)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(running ? AnyShapeStyle(Palette.rose) : AnyShapeStyle(Palette.accentGradient))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(Palette.wash(0.25), lineWidth: 1)
+            )
+            .shadow(color: (running ? Palette.rose : Palette.cyan).opacity(0.35), radius: 10, y: 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.defaultAction)
+        .disabled(preview != nil)
+        .opacity(preview != nil ? 0.6 : 1)
+    }
+
     // MARK: Metrics
 
     private var metrics: some View {
@@ -311,6 +346,7 @@ struct SpeedTestView: View {
                 stat(t("Under load"), value: loadedLatencyValue, unit: "ms",
                      detail: loadedDetail, tint: Palette.amber)
             }
+            actionButton
             if let failure {
                 Text(failure)
                     .scalableFont(11.5, .medium)
@@ -592,34 +628,6 @@ struct SpeedTestView: View {
 
     private var footer: some View {
         HStack(spacing: 12) {
-            Button {
-                running ? stop() : start()
-            } label: {
-                HStack(spacing: 7) {
-                    Image(systemName: running ? "stop.fill" : "bolt.fill")
-                        .scalableFont(13, .bold)
-                    Text(t(running ? "Stop" : (shownResult == nil ? "Start test" : "Run again")))
-                        .scalableFont(14, .bold, design: .rounded)
-                }
-                .foregroundStyle(running ? Color.white : Palette.ink)
-                .padding(.horizontal, 22)
-                .padding(.vertical, 11)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(running ? AnyShapeStyle(Palette.rose) : AnyShapeStyle(Palette.accentGradient))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(Palette.wash(0.25), lineWidth: 1)
-                )
-                .shadow(color: (running ? Palette.rose : Palette.cyan).opacity(0.35), radius: 10, y: 3)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.defaultAction)
-            .disabled(preview != nil)
-            .opacity(preview != nil ? 0.6 : 1)
-
             HStack(spacing: 6) {
                 if running {
                     ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 12, height: 12)
