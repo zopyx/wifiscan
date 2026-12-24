@@ -12,13 +12,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 GROUP_NAME = "Internal Testers"
-WHAT_TO_TEST = """Wifi AirScan 1.0.3 — please look at:
+WHAT_TO_TEST = """Wifi AirScan 1.0.3 (build 5) — please look at:
 
-• Speed test (sidebar): pick Cloudflare, M-Lab (nearest or a specific city) or Clouvider; watch the tachometer and chart while it runs; check the idle vs under-load latency figures and that "Run again" works.
-• Options drawer: duration 5/10/20 s, parallel streams 1–8, direction both/download/upload.
-• Channel page: the recommendation card now shows a width badge, a DFS badge where relevant, and a sentence about what moving would gain.
-• Custom server field: an HTTPS LibreSpeed base URL is accepted, an http:// one is refused.
-• Anything that looks wrong on your Mac's network — especially IPv6-only or 6 GHz setups."""
+• Speed test: separate Download (cyan) and Upload (violet) graphs, each scaled to its own peak; Start button directly under the stat cards; tachometer readout now below the needle.
+• Preferences (⌘,): Appearance System/Light/Dark, text size (⌘+ / ⌘− too), 13 languages, signal display dBm or %.
+• Menu-bar item: live RSSI/channel of the connected access point; dropdown with Rescan / Open / Quit.
+• Alerts (Preferences → Alerts, off by default): notification when your AP changes channel or a strong neighbour lands on your channel.
+• Languages: Japanese, Chinese, Spanish, Русский … check the main list and Help in one of them.
+• File → Export Signal History… writes the whole survey as CSV."""
 
 DESCRIPTION = """Wifi AirScan is a Wi-Fi survey and troubleshooting tool for macOS. It lists every access point your Mac can hear — signal, noise, SNR, band, channel width, security and vendor — shows which channels are busy and which are free, and includes an optional speed test (Cloudflare, M-Lab NDT7, LibreSpeed). Readings are computed locally: no account, no analytics, no tracking. The speed test contacts a server only when you start it. Grant Location access so macOS reveals network names; without it everything still works, just with blank SSIDs."""
 
