@@ -109,7 +109,7 @@ struct AboutView: View {
                 .foregroundStyle(Palette.textTertiary.opacity(0.9))
                 .padding(.top, 1)
 
-            Text("A native Wi-Fi scanner for macOS")
+            Text(t("A native Wi-Fi scanner for macOS"))
                 .scalableFont(12.5, .medium)
                 .foregroundStyle(Palette.textSecondary)
                 .padding(.top, 6)
@@ -194,7 +194,7 @@ struct AboutView: View {
     private var whatItDoes: some View {
         GlassCard(padding: 14, corner: Metrics.corner) {
             VStack(alignment: .leading, spacing: 0) {
-                Text("What it does")
+                Text(t("What it does"))
                     .scalableFont(10, .semibold)
                     .foregroundStyle(Palette.textTertiary)
                     .textCase(.uppercase)
@@ -325,7 +325,7 @@ struct AboutView: View {
 
             Spacer(minLength: 0)
 
-            Button("Done") {
+            Button(t("Done")) {
                 NSApp?.keyWindow?.close()
             }
             .buttonStyle(AccentButtonStyle(compact: true))

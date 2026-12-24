@@ -186,12 +186,22 @@ enum Snapshot {
 
         // 14 — Preferences window (appearance + text size)
         render(PreferencesView(settings: AppSettings.shared), name: "14-preferences.png",
-               size: CGSize(width: 470, height: 300), to: dir)
+               size: CGSize(width: 470, height: 372), to: dir)
 
         // 15 — the same networks page in light appearance
         let light = demoModel()
         render(RootView(model: light), name: "15-networks-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
+
+        // 16/17 — interface language proof: German and French, plus the German help
+        let savedLanguage = AppSettings.shared.language
+        AppSettings.shared.language = .german
+        render(RootView(model: demoModel()), name: "16-networks-de.png", size: windowSize, to: dir)
+        render(HelpView(router: HelpRouter()), name: "16b-help-de.png",
+               size: CGSize(width: 940, height: 640), to: dir)
+        AppSettings.shared.language = .french
+        render(RootView(model: demoModel()), name: "17-networks-fr.png", size: windowSize, to: dir)
+        AppSettings.shared.language = savedLanguage
 
         print("snapshots written to \(dir.path)")
     }

@@ -66,7 +66,7 @@ struct SidebarView: View {
                 Text(AppInfo.name)
                     .scalableFont(19, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
-                Text("Wi-Fi scanner")
+                Text(t("Wi-Fi scanner"))
                     .scalableFont(12, .medium)
                     .foregroundStyle(Palette.textTertiary)
             }
@@ -102,7 +102,7 @@ struct SidebarView: View {
 
     private var glance: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("At a glance")
+            Text(t("At a glance"))
                 .scalableFont(11, .semibold)
                 .foregroundStyle(Palette.textTertiary)
                 .textCase(.uppercase)
@@ -159,7 +159,7 @@ struct SidebarView: View {
                 Circle()
                     .fill(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .frame(width: 6, height: 6)
-                Text(unresolved ? "CHECKING WI-FI" : (info.powerOn ? "CONNECTED" : "WI-FI OFF"))
+                Text(t(unresolved ? "CHECKING WI-FI" : (info.powerOn ? "CONNECTED" : "WI-FI OFF")))
                     .scalableFont(10, .bold)
                     .foregroundStyle(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .kerning(0.9)
@@ -169,7 +169,7 @@ struct SidebarView: View {
                 }
             }
 
-            Text(ssid ?? (model.namesRedacted ? "Name hidden" : (unresolved ? "—" : "Not connected")))
+            Text(ssid ?? (model.namesRedacted ? t("Name hidden") : (unresolved ? "—" : t("Not connected"))))
                 .scalableFont(14.5, .semibold)
                 .foregroundStyle(Palette.text)
                 .lineLimit(1)
@@ -215,7 +215,7 @@ struct SidebarView: View {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .scalableFont(13, .bold)
                 }
-                Text(model.isScanning ? "Scanning…" : "Scan now")
+                Text(t(model.isScanning ? "Scanning…" : "Scan now"))
                 Spacer(minLength: 0)
                 Text("⌘R")
                     .scalableFont(11.5, .semibold)
@@ -281,7 +281,7 @@ private struct NavRow: View {
                     .scalableFont(13.5, .semibold)
                     .frame(width: 18)
                     .foregroundStyle(isSelected ? Palette.cyan : Palette.textSecondary)
-                Text(section.title)
+                Text(t(section.title))
                     .scalableFont(14, isSelected ? .semibold : .medium)
                     .foregroundStyle(isSelected ? Palette.text : Palette.textSecondary)
                 Spacer(minLength: 0)

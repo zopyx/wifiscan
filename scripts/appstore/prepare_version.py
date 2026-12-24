@@ -21,18 +21,20 @@ RELEASED_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NE
 WHATS_NEW = {
     "en-GB": """Wifi AirScan 1.0.3
 
-• New speed test in the sidebar: download, upload and latency against Cloudflare, M-Lab NDT7 or two LibreSpeed servers. Each direction runs 5, 10 or 20 seconds over several connections in parallel, with a live tachometer, a reading chart and latency measured under load (bufferbloat).
-• Pick the server: Cloudflare's nearest edge, any of M-Lab's nearby NDT7 servers, a fixed LibreSpeed endpoint, or your own HTTPS LibreSpeed server.
-• Channel advice now suggests the width that is actually clear, flags DFS channels, and says what staying on the current channel costs.
-• Help gained a speed-test topic; the speed test is a permanent sidebar item.
+• New Preferences window: appearance (System, Light or Dark) and interface text size (Standard, Large, Larger, Largest) — ⌘+ and ⌘− step the size without opening it.
+• The whole interface runs through one text scale, and the sidebar, the "At a glance" card and the speed-test cards start larger than before.
+• Light appearance: every surface, colour and accent has a light variant, so the app can follow the system or be pinned either way.
+• Interface and Help in English, Deutsch and Français — choose the language in Preferences; the Help is fully translated.
+• Speed-test options such as duration, parallel streams and direction are localised with the rest of the interface.
 
 The speed test is the only feature that contacts a server, and only when you start it. No account, no analytics, no tracking.""",
     "de-DE": """Wifi AirScan 1.0.3
 
-• Neuer Speedtest in der Seitenleiste: Download, Upload und Latenz gegen Cloudflare, M-Lab NDT7 oder zwei LibreSpeed-Server. Jede Richtung läuft 5, 10 oder 20 Sekunden über mehrere parallele Verbindungen, mit Live-Tacho, Verlaufskurve und Latenz unter Last (Bufferbloat).
-• Server wählbar: Cloudflares nächstgelegener Edge, jeder nahe M-Lab-NDT7-Server, ein fester LibreSpeed-Endpunkt oder ein eigener HTTPS-LibreSpeed-Server.
-• Die Kanalempfehlung nennt jetzt die tatsächlich freie Bandbreite, markiert DFS-Kanäle und beziffert, was der Verbleib auf dem aktuellen Kanal kostet.
-• Die Hilfe hat ein neues Thema zum Speedtest; der Speedtest ist fester Bestandteil der Seitenleiste.
+• Neues Einstellungsfenster: Erscheinungsbild (System, Hell oder Dunkel) und Textgröße (Standard, Groß, Größer, Am größten) — ⌘+ und ⌘− ändern die Größe ohne Umweg.
+• Die gesamte Oberfläche läuft über eine Textskala; Seitenleiste, „Auf einen Blick“ und die Speedtest-Karten starten größer als zuvor.
+• Helle Darstellung: Flächen, Farben und Akzente haben eine helle Variante, die App kann dem System folgen oder festgelegt werden.
+• Oberfläche und Hilfe in Englisch, Deutsch und Französisch — die Sprache wählen Sie in den Einstellungen; die Hilfe ist vollständig übersetzt.
+• Auch die Speedtest-Optionen (Dauer, parallele Ströme, Richtung) sind mit dem Rest der Oberfläche übersetzt.
 
 Der Speedtest ist die einzige Funktion mit Serverkontakt, und nur wenn Sie ihn starten. Kein Konto, keine Analyse, kein Tracking.""",
 }

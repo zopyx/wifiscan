@@ -29,14 +29,29 @@ struct HelpView: View {
         }
     }
 
+    /// The help content in the interface language. Structure and ids come from
+    /// HelpContent; every visible string passes through `t(_:)`.
+    private var topics: [HelpTopic] { HelpContent.topics.map(Self.localized) }
+
+    private static func localized(_ topic: HelpTopic) -> HelpTopic {
+        HelpTopic(id: topic.id,
+                  title: t(topic.title),
+                  symbol: topic.symbol,
+                  summary: t(topic.summary),
+                  sections: topic.sections.map { section in
+                      HelpSection(heading: t(section.heading),
+                                  paragraphs: section.paragraphs.map { t($0) })
+                  })
+    }
+
     private var matches: [HelpTopic] {
         let needle = router.query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !needle.isEmpty else { return HelpContent.topics }
-        return HelpContent.topics.filter { $0.searchText.lowercased().contains(needle) }
+        guard !needle.isEmpty else { return topics }
+        return topics.filter { $0.searchText.lowercased().contains(needle) }
     }
 
     private var current: HelpTopic? {
-        HelpContent.topic(id: router.topicID) ?? matches.first ?? HelpContent.topics.first
+        HelpContent.topic(id: router.topicID).map(Self.localized) ?? matches.first ?? topics.first
     }
 
     var body: some View {
@@ -63,7 +78,7 @@ struct HelpView: View {
                 .scalableFont(13, .semibold)
                 .foregroundStyle(Palette.cyan)
 
-            Text("Wifi AirScan Help")
+            Text(t("Wifi AirScan Help"))
                 .scalableFont(14, .bold, design: .rounded)
                 .foregroundStyle(Palette.text)
 
@@ -72,7 +87,7 @@ struct HelpView: View {
             SearchField(text: Binding(get: { router.query },
                                       set: { router.query = $0 }),
                         width: 220,
-                        placeholder: "Search help…")
+                        placeholder: t("Search help…"))
         }
         .padding(.horizontal, 16)
         .frame(height: 46)
@@ -208,7 +223,7 @@ struct HelpView: View {
             dot
             link("github.com/zopyx/wifiscan", "https://github.com/zopyx/wifiscan")
             dot
-            link("Report a problem", "https://github.com/zopyx/wifiscan/issues")
+            link(t("Report a problem"), "https://github.com/zopyx/wifiscan/issues")
         }
         .padding(.horizontal, 16)
         .frame(height: 34)

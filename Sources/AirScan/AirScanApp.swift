@@ -160,7 +160,7 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .help) {
-            Button("Wifi AirScan Help") {
+            Button(t("Wifi AirScan Help")) {
                 help.open(HelpContent.topics.first?.id ?? "getting-started")
                 openWindow(id: "help")
             }
@@ -177,36 +177,44 @@ struct AppCommands: Commands {
 
             Divider()
 
-            Button("Report a Problem…") {
+            Button(t("Report a Problem…")) {
                 if let url = URL(string: "https://github.com/zopyx/wifiscan/issues") {
                     NSWorkspace.shared.open(url)
                 }
             }
         }
+        CommandGroup(before: .toolbar) {
+            Button(t("Increase Text Size")) { AppSettings.shared.stepTextSize(by: 1) }
+                .keyboardShortcut("+", modifiers: .command)
+            Button(t("Decrease Text Size")) { AppSettings.shared.stepTextSize(by: -1) }
+                .keyboardShortcut("-", modifiers: .command)
+            Divider()
+        }
+
         CommandGroup(replacing: .appInfo) {
             Button("About \(AppInfo.name)") { openWindow(id: "about") }
                 .keyboardShortcut("a", modifiers: [.command, .shift])
         }
 
         CommandGroup(after: .newItem) {
-            Button("Rescan") { Task { await model.scan() } }
+            Button(t("Rescan")) { Task { await model.scan() } }
                 .keyboardShortcut("r", modifiers: .command)
-            Button("Export CSV…") { model.exportCSV() }
+            Button(t("Export CSV…")) { model.exportCSV() }
                 .keyboardShortcut("e", modifiers: .command)
             Button(model.inspectorVisible ? "Hide Inspector" : "Show Inspector") {
                 model.inspectorVisible.toggle()
             }
             .keyboardShortcut("i", modifiers: .command)
-            Button("Copy Network Table") { model.copySummary() }
+            Button(t("Copy Network Table")) { model.copySummary() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
-            Button("Speed Test") { model.section = .speedTest }
+            Button(t("Speed Test")) { model.section = .speedTest }
                 .keyboardShortcut("t", modifiers: [.command, .shift])
             Button(model.showChannelsPanel ? "Hide Channel Panel" : "Show Channel Panel") {
                 model.setShowChannelsPanel(!model.showChannelsPanel)
             }
             .keyboardShortcut("k", modifiers: [.command, .shift])
             Divider()
-            Button("Search Networks") {
+            Button(t("Search Networks")) {
                 NotificationCenter.default.post(name: .focusSearchField, object: nil)
             }
             .keyboardShortcut("f", modifiers: .command)

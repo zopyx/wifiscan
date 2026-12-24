@@ -25,10 +25,26 @@ final class AppSettings {
         }
     }
 
+    var language: AppLanguage {
+        didSet {
+            guard language != oldValue else { return }
+            save()
+        }
+    }
+
     var textScale: CGFloat { CGFloat(textSize.scale) }
+
+    /// ⌘+ / ⌘− walk through the text sizes without opening Preferences.
+    func stepTextSize(by delta: Int) {
+        let all = TextSizeSetting.allCases
+        guard let index = all.firstIndex(of: textSize) else { return }
+        let next = min(all.count - 1, max(0, index + delta))
+        if all[next] != textSize { textSize = all[next] }
+    }
 
     private static let appearanceKey = "AirScan.appearance"
     private static let textSizeKey = "AirScan.textSize"
+    private static let languageKey = "AirScan.language"
 
     init() {
         let defaults = UserDefaults.standard
@@ -36,12 +52,15 @@ final class AppSettings {
             .flatMap(AppAppearance.init(rawValue:)) ?? .system
         textSize = defaults.string(forKey: Self.textSizeKey)
             .flatMap(TextSizeSetting.init(rawValue:)) ?? .default
+        language = defaults.string(forKey: Self.languageKey)
+            .flatMap(AppLanguage.init(rawValue:)) ?? AppLanguage.matching(preferred: Locale.preferredLanguages)
     }
 
     private func save() {
         let defaults = UserDefaults.standard
         defaults.set(appearance.rawValue, forKey: Self.appearanceKey)
         defaults.set(textSize.rawValue, forKey: Self.textSizeKey)
+        defaults.set(language.rawValue, forKey: Self.languageKey)
     }
 
     /// One AppKit switch covers every window, the menu bar and the Settings panel —
@@ -58,6 +77,14 @@ final class AppSettings {
     }
 }
 
+/// Translate an English source string for the interface language chosen in
+/// Preferences. Reads `AppSettings.shared.language`, so SwiftUI's observation
+/// re-renders every view whose body calls this when the language changes.
+@MainActor
+func t(_ english: String) -> String {
+    L10n.text(english, AppSettings.shared.language)
+}
+
 /// The Preferences window, reachable with ⌘, like every other macOS app.
 struct PreferencesView: View {
     @Bindable var settings: AppSettings
@@ -68,27 +95,27 @@ struct PreferencesView: View {
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Preferences")
+                    Text(t("Preferences"))
                         .scalableFont(20, .bold, design: .rounded)
                         .foregroundStyle(Palette.text)
                     Spacer()
                 }
 
-                section("Appearance") {
+                section(t("Appearance")) {
                     HStack(spacing: 8) {
                         ForEach(AppAppearance.allCases) { choice in
-                            choiceChip(choice.title, selected: settings.appearance == choice, icon: icon(for: choice)) {
+                            choiceChip(t(choice.title), selected: settings.appearance == choice, icon: icon(for: choice)) {
                                 settings.appearance = choice
                             }
                         }
                     }
                 }
 
-                section("Text size") {
+                section(t("Text size")) {
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(spacing: 8) {
                             ForEach(TextSizeSetting.allCases) { choice in
-                                choiceChip(choice.title, selected: settings.textSize == choice, icon: nil) {
+                                choiceChip(t(choice.title), selected: settings.textSize == choice, icon: nil) {
                                     settings.textSize = choice
                                 }
                             }
@@ -103,11 +130,21 @@ struct PreferencesView: View {
                     }
                 }
 
+                section(t("Language")) {
+                    HStack(spacing: 8) {
+                        ForEach(AppLanguage.allCases) { choice in
+                            choiceChip(choice.title, selected: settings.language == choice, icon: nil) {
+                                settings.language = choice
+                            }
+                        }
+                    }
+                }
+
                 Spacer(minLength: 0)
             }
             .padding(22)
         }
-        .frame(width: 470, height: 300)
+        .frame(width: 470, height: 372)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

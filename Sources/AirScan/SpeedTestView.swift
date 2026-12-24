@@ -112,7 +112,7 @@ struct SpeedTestView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Speed test")
+                Text(t("Speed test"))
                     .scalableFont(24, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
                 Text(shownServer?.display ?? "Not measured yet — \(Int(options.duration)) s per direction · \(options.parallelDownload) streams")
@@ -141,7 +141,7 @@ struct SpeedTestView: View {
                 showOptions.toggle()
                 picker = nil
             } label: {
-                chip(symbol: "slider.horizontal.3", title: "Options", detail: showOptions ? "shown" : "hidden")
+                chip(symbol: "slider.horizontal.3", title: t("Options"), detail: showOptions ? "shown" : "hidden")
             }
             .buttonStyle(.plain)
         }
@@ -159,7 +159,7 @@ struct SpeedTestView: View {
                 }
                 if !mlabServers.isEmpty {
                     divider
-                    Text("M-LAB SERVERS")
+                    Text(t("M-LAB SERVERS"))
                         .scalableFont(9, .semibold, design: .monospaced)
                         .kerning(0.7)
                         .foregroundStyle(Palette.textTertiary)
@@ -177,7 +177,7 @@ struct SpeedTestView: View {
                 divider
                 customServerField
                 HStack(spacing: 6) {
-                    Button("Use custom server") { applyCustomServer() }
+                    Button(t("Use custom server")) { applyCustomServer() }
                         .buttonStyle(GhostButtonStyle(tint: Palette.mint))
                     if let customError {
                         Text(customError)
@@ -300,15 +300,15 @@ struct SpeedTestView: View {
     private var metrics: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                stat("Download", value: downloadValue, unit: "Mbps",
+                stat(t("Download"), value: downloadValue, unit: "Mbps",
                      detail: "peak \(format(downloadPeak))", tint: Palette.cyan)
-                stat("Upload", value: uploadValue, unit: "Mbps",
+                stat(t("Upload"), value: uploadValue, unit: "Mbps",
                      detail: "peak \(format(uploadPeak))", tint: Palette.violet)
             }
             HStack(spacing: 10) {
-                stat("Latency", value: idleLatencyValue, unit: "ms",
+                stat(t("Latency"), value: idleLatencyValue, unit: "ms",
                      detail: latencyDetail, tint: Palette.mint)
-                stat("Under load", value: loadedLatencyValue, unit: "ms",
+                stat(t("Under load"), value: loadedLatencyValue, unit: "ms",
                      detail: loadedDetail, tint: Palette.amber)
             }
             if let failure {
@@ -430,8 +430,8 @@ struct SpeedTestView: View {
                     .scalableFont(9.5, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
                 Spacer()
-                legendDot(color: Palette.cyan, label: "Download")
-                legendDot(color: Palette.violet, label: "Upload")
+                legendDot(color: Palette.cyan, label: t("Download"))
+                legendDot(color: Palette.violet, label: t("Upload"))
             }
             .padding(.horizontal, 2)
             Canvas { context, size in
@@ -503,14 +503,14 @@ struct SpeedTestView: View {
     private var optionsPanel: some View {
         GlassCard(padding: 14) {
             VStack(alignment: .leading, spacing: 12) {
-                optionRow("Duration") {
+                optionRow(t("Duration")) {
                     ForEach([5.0, 10, 20], id: \.self) { seconds in
                         optionChip("\(Int(seconds)) s", selected: options.duration == seconds) {
                             options.duration = seconds
                         }
                     }
                 }
-                optionRow("Parallel streams") {
+                optionRow(t("Parallel streams")) {
                     ForEach([1, 2, 4, 6, 8], id: \.self) { count in
                         optionChip("\(count)", selected: options.parallelDownload == count) {
                             options.parallelDownload = count
@@ -518,7 +518,7 @@ struct SpeedTestView: View {
                         }
                     }
                 }
-                optionRow("Direction") {
+                optionRow(t("Direction")) {
                     ForEach(SpeedTestDirection.allCases) { direction in
                         optionChip(direction.title, selected: options.direction == direction) {
                             options.direction = direction
@@ -618,7 +618,7 @@ struct SpeedTestView: View {
 
             HStack(spacing: 5) {
                 Image(systemName: "lock.shield").scalableFont(10, .bold)
-                Text("Opt-in · nothing stored").scalableFont(10.5, .medium, design: .monospaced)
+                Text(t("Opt-in · nothing stored")).scalableFont(10.5, .medium, design: .monospaced)
             }
             .foregroundStyle(Palette.textTertiary)
         }
