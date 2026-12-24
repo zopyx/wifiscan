@@ -159,7 +159,7 @@ struct SidebarView: View {
                 Circle()
                     .fill(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .frame(width: 6, height: 6)
-                Text(t(unresolved ? "CHECKING WI-FI" : (info.powerOn ? "CONNECTED" : "WI-FI OFF")))
+                Text(t(unresolved ? t("CHECKING WI-FI") : (info.powerOn ? t("CONNECTED") : t("WI-FI OFF"))))
                     .scalableFont(10, .bold)
                     .foregroundStyle(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .kerning(0.9)
@@ -215,7 +215,7 @@ struct SidebarView: View {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .scalableFont(13, .bold)
                 }
-                Text(t(model.isScanning ? "Scanning…" : "Scan now"))
+                Text(t(model.isScanning ? t("Scanning…") : t("Scan now")))
                 Spacer(minLength: 0)
                 Text("⌘R")
                     .scalableFont(11.5, .semibold)

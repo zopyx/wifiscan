@@ -73,10 +73,10 @@ struct SpeedTestView: View {
 
     private var gaugeLabel: String {
         switch shownStage {
-        case .upload: return "Upload"
-        case .download: return "Download"
-        case .finished: return "Average"
-        case .latency, .connecting: return "Connecting"
+        case .upload: return t("Upload")
+        case .download: return t("Download")
+        case .finished: return t("Average")
+        case .latency, .connecting: return t("Connecting")
         case .idle: return "Mbps"
         }
     }
@@ -306,7 +306,7 @@ struct SpeedTestView: View {
             HStack(spacing: 7) {
                 Image(systemName: running ? "stop.fill" : "bolt.fill")
                     .scalableFont(13, .bold)
-                Text(t(running ? "Stop" : (shownResult == nil ? "Start test" : "Run again")))
+                Text(t(running ? t("Stop") : (shownResult == nil ? t("Start test") : t("Run again"))))
                     .scalableFont(14, .bold, design: .rounded)
             }
             .foregroundStyle(running ? Color.white : Palette.ink)
@@ -462,7 +462,7 @@ struct SpeedTestView: View {
         let points = Array(series.suffix(600))
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 10) {
-                Text(points.isEmpty ? "Live rate" : "Last \(points.count) readings · smoothed")
+                Text(points.isEmpty ? t("Live rate") : "Last \(points.count) readings · smoothed")
                     .scalableFont(9.5, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
                 Spacer()
@@ -595,11 +595,11 @@ struct SpeedTestView: View {
     /// Explains the numbers the way a user will actually use them.
     private var notes: some View {
         HStack(alignment: .top, spacing: 10) {
-            note(symbol: "waveform.path", tint: Palette.mint, title: "Latency vs under load",
+            note(symbol: "waveform.path", tint: Palette.mint, title: t("Latency vs under load"),
                  body: "Idle is the server round trip. The second figure is measured while the line is saturated — the difference is bufferbloat, the lag calls and games feel.")
-            note(symbol: "arrow.down", tint: Palette.cyan, title: "Parallel streams",
+            note(symbol: "arrow.down", tint: Palette.cyan, title: t("Parallel streams"),
                  body: "One TCP connection rarely fills a modern line; the test opens several at once. Raise the count in Options to see whether a slow result was a per-connection cap.")
-            note(symbol: "server.rack", tint: Palette.violet, title: "Server",
+            note(symbol: "server.rack", tint: Palette.violet, title: t("Server"),
                  body: "Pick a different endpoint in the header to separate a slow line from a slow route, or enter your own HTTPS LibreSpeed server.")
         }
     }
@@ -649,12 +649,12 @@ struct SpeedTestView: View {
 
     private var statusText: String {
         switch shownStage {
-        case .idle: return "Ready"
+        case .idle: return t("Ready")
         case .connecting: return "Contacting \(options.backend.name)…"
-        case .latency: return "Measuring latency…"
+        case .latency: return t("Measuring latency…")
         case .download: return "Download · \(progressText)"
         case .upload: return "Upload · \(progressText)"
-        case .finished: return "Done"
+        case .finished: return t("Done")
         }
     }
 
@@ -743,13 +743,13 @@ struct SpeedTestView: View {
             case .badStatus(let code):
                 return "The server answered \(code). Try another server in the header."
             case .noTraffic:
-                return "No data moved — the server is reachable but returned nothing."
+                return t("No data moved — the server is reachable but returned nothing.")
             case .noServer:
-                return "M-Lab's locate service returned no usable server. Try another provider."
+                return t("M-Lab's locate service returned no usable server. Try another provider.")
             }
         }
         let text = (error as NSError).localizedDescription
-        return text.isEmpty ? "The test could not finish." : text
+        return text.isEmpty ? t("The test could not finish.") : text
     }
 }
 
