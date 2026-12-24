@@ -37,3 +37,38 @@ final class AppPreferencesTests: XCTestCase {
         }
     }
 }
+
+final class VendorRegistryTests: XCTestCase {
+
+    func testRegistryCoversTheFullIEEEList() {
+        // Nokia Shanghai Bell — assignment 286FB9 from the IEEE MA-L registry.
+        XCTAssertEqual(VendorLookup.vendor(for: "28:6F:B9:00:00:01"), "Nokia Shanghai Bell Co., Ltd.")
+        XCTAssertGreaterThan(VendorLookup.registryCount, 35_000)
+    }
+
+    func testCuratedNamesWinOverTheRawRegistry() {
+        XCTAssertEqual(VendorLookup.vendor(for: "3C:3E:5F:1A:44:20"), "AVM (FRITZ!Box)")
+    }
+
+    func testUnknownOUIYieldsNilRatherThanAWrongVendor() {
+        XCTAssertNil(VendorLookup.vendor(for: "02:00:00:00:00:00"), "locally administered prefix is never in the registry")
+        XCTAssertNil(VendorLookup.vendor(for: "not-a-mac"))
+    }
+
+    func testSSIDPatternFallsBackWhenTheBSSIDIsUnknownOrHidden() {
+        XCTAssertEqual(VendorLookup.vendor(forSSID: "FRITZ!Box 7590 QW"), "AVM (FRITZ!Box)")
+        XCTAssertEqual(VendorLookup.vendor(forSSID: "Vodafone-8F21"), "Vodafone")
+        XCTAssertEqual(VendorLookup.vendor(forSSID: "TP-LINK_5G_2F"), "TP-Link")
+        XCTAssertNil(VendorLookup.vendor(forSSID: "eduroam"))
+
+        let hidden = WiFiNetwork(ssid: "", bssid: "02:11:22:33:44:55", rssi: -60, noise: -95,
+                                 channel: 36, widthMHz: 80, band: .band5,
+                                 security: WiFiSecurity(group: .wpa3, label: "WPA3"), phy: "ax")
+        XCTAssertNil(hidden.vendor, "randomized BSSID and no name must not invent a vendor")
+
+        let named = WiFiNetwork(ssid: "FRITZ!Box 4060", bssid: "02:11:22:33:44:55", rssi: -60, noise: -95,
+                                channel: 36, widthMHz: 80, band: .band5,
+                                security: WiFiSecurity(group: .wpa3, label: "WPA3"), phy: "ax")
+        XCTAssertEqual(named.vendor, "AVM (FRITZ!Box)")
+    }
+}

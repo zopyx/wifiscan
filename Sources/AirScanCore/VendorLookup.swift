@@ -104,8 +104,63 @@ public enum VendorLookup {
         return String(clean.prefix(6))
     }
 
+    /// Number of parsed registry entries (for tests and diagnostics).
+    public static var registryCount: Int { registry.count }
+
+    /// The full IEEE registry, parsed once on first use.
+    private static let registry: [String: String] = {
+        var map: [String: String] = [:]
+        map.reserveCapacity(41_000)
+        for line in VendorOUIData.rawTable.split(separator: "\n") {
+            guard let tab = line.firstIndex(of: "\t") else { continue }
+            let key = String(line[..<tab])
+            let value = String(line[line.index(after: tab)...]).trimmingCharacters(in: .whitespaces)
+            guard key.count == 6, !value.isEmpty else { continue }
+            map[key] = value
+        }
+        return map
+    }()
+
+    /// Vendor by BSSID: the curated short names first, then the IEEE registry.
     public static func vendor(for bssid: String) -> String? {
         guard let oui = oui(for: bssid) else { return nil }
-        return table[oui]
+        if let curated = table[oui] { return curated }
+        return registry[oui]
+    }
+
+    /// Vendor guessed from the network name, for BSSIDs the registry does not
+    /// know (randomized MACs) or when macOS hides the BSSID. Returns nil when
+    /// there is nothing honest to say.
+    public static func vendor(forSSID ssid: String) -> String? {
+        let name = ssid.lowercased()
+        guard name.count >= 3 else { return nil }
+        let patterns: [(String, String)] = [
+            ("fritz", "AVM (FRITZ!Box)"),
+            ("speedport", "Telekom (Speedport)"),
+            ("telekom", "Telekom"),
+            ("magenta", "Telekom (Magenta)"),
+            ("vodafone", "Vodafone"),
+            ("kabelbox", "Vodafone (Kabel)"),
+            ("easybox", "Vodafone (Easybox)"),
+            ("homebox", "O2 (HomeBox)"),
+            ("o2-", "O2"),
+            ("huawei", "Huawei"),
+            ("tp-link", "TP-Link"),
+            ("tplink", "TP-Link"),
+            ("netgear", "Netgear"),
+            ("d-link", "D-Link"),
+            ("dlink", "D-Link"),
+            ("linksys", "Linksys"),
+            ("asus", "ASUS"),
+            ("unifi", "Ubiquiti (UniFi)"),
+            ("ubiquiti", "Ubiquiti"),
+            ("synology", "Synology"),
+            ("sonos", "Sonos"),
+            ("repeater", "Repeater"),
+        ]
+        for (needle, vendor) in patterns where name.contains(needle) {
+            return vendor
+        }
+        return nil
     }
 }

@@ -173,8 +173,8 @@ public struct WiFiNetwork: Identifiable, Hashable, Sendable {
     }
 
     public var vendor: String? {
-        guard let bssid else { return nil }
-        return VendorLookup.vendor(for: bssid)
+        if let bssid, let hit = VendorLookup.vendor(for: bssid) { return hit }
+        return VendorLookup.vendor(forSSID: ssid)
     }
 
     public var frequencyMHz: Double {
