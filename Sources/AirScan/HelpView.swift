@@ -53,7 +53,6 @@ struct HelpView: View {
             footer
         }
         .background(AppBackground())
-        .preferredColorScheme(.dark)
     }
 
     // MARK: - Header
@@ -61,11 +60,11 @@ struct HelpView: View {
     private var header: some View {
         HStack(spacing: 10) {
             Image(systemName: "book.closed")
-                .font(.system(size: 13, weight: .semibold))
+                .scalableFont(13, .semibold)
                 .foregroundStyle(Palette.cyan)
 
             Text("Wifi AirScan Help")
-                .font(.display(14, .bold))
+                .scalableFont(14, .bold, design: .rounded)
                 .foregroundStyle(Palette.text)
 
             Spacer(minLength: 12)
@@ -89,7 +88,7 @@ struct HelpView: View {
                 }
                 if matches.isEmpty {
                     Text("No topic matches “\(router.query)”.")
-                        .font(.system(size: 11))
+                        .scalableFont(11)
                         .foregroundStyle(Palette.textTertiary)
                         .padding(.horizontal, 10)
                         .padding(.top, 8)
@@ -111,11 +110,11 @@ struct HelpView: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: topic.symbol)
-                    .font(.system(size: 11, weight: .semibold))
+                    .scalableFont(11, .semibold)
                     .foregroundStyle(selected ? Palette.cyan : Palette.textTertiary)
                     .frame(width: 16)
                 Text(topic.title)
-                    .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                    .scalableFont(12, selected ? .semibold : .medium)
                     .foregroundStyle(selected ? Palette.text : Palette.textSecondary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
@@ -137,11 +136,11 @@ struct HelpView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let topic = current {
                     Text(topic.title)
-                        .font(.display(21, .bold))
+                        .scalableFont(21, .bold, design: .rounded)
                         .foregroundStyle(Palette.text)
 
                     Text(topic.summary)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .scalableFont(12.5, .medium)
                         .foregroundStyle(Palette.textSecondary)
                         .padding(.top, 5)
                         .fixedSize(horizontal: false, vertical: true)
@@ -165,7 +164,7 @@ struct HelpView: View {
                     .frame(width: 2, height: 11)
                     .clipShape(Capsule())
                 Text(section.heading.uppercased())
-                    .font(.mono(9.5, .semibold))
+                    .scalableFont(9.5, .semibold, design: .monospaced)
                     .kerning(0.6)
                     .foregroundStyle(Palette.textTertiary)
             }
@@ -187,8 +186,7 @@ struct HelpView: View {
                     .padding(.top, 7)
             }
             Text(paragraph)
-                .font(.system(size: isShortcut ? 12 : 12.5,
-                              weight: isShortcut ? .medium : .regular))
+                .scalableFont(isShortcut ? 12 : 12.5, isShortcut ? .medium : .regular)
                 .foregroundStyle(isShortcut ? Palette.text : Palette.textSecondary)
                 .lineSpacing(2.6)
                 .fixedSize(horizontal: false, vertical: true)
@@ -201,7 +199,7 @@ struct HelpView: View {
     private var footer: some View {
         HStack(spacing: 10) {
             Text("Wifi AirScan \(AppInfo.version) (\(AppInfo.build))")
-                .font(.mono(9.5, .regular))
+                .scalableFont(9.5, .regular, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
 
             Spacer(minLength: 8)
@@ -219,14 +217,14 @@ struct HelpView: View {
 
     private var dot: some View {
         Text("·")
-            .font(.mono(9.5, .regular))
+            .scalableFont(9.5, .regular, design: .monospaced)
             .foregroundStyle(Palette.textTertiary.opacity(0.6))
     }
 
     private func link(_ title: String, _ url: String) -> some View {
         Link(destination: URL(string: url)!) {
             Text(title)
-                .font(.mono(9.5, .medium))
+                .scalableFont(9.5, .medium, design: .monospaced)
                 .foregroundStyle(Palette.cyan.opacity(0.9))
         }
         .buttonStyle(.plain)

@@ -184,6 +184,15 @@ enum Snapshot {
         ]
         render(RootView(model: mlabMenu), name: "13d-speedtest-mlab-servers.png", size: windowSize, to: dir)
 
+        // 14 — Preferences window (appearance + text size)
+        render(PreferencesView(settings: AppSettings.shared), name: "14-preferences.png",
+               size: CGSize(width: 470, height: 300), to: dir)
+
+        // 15 — the same networks page in light appearance
+        let light = demoModel()
+        render(RootView(model: light), name: "15-networks-light.png", size: windowSize, to: dir,
+               background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
+
         print("snapshots written to \(dir.path)")
     }
 
@@ -216,11 +225,14 @@ enum Snapshot {
         size: CGSize,
         to dir: URL,
         background: Color = Palette.inkDeep,
-        rowLimit: Int = 10
+        rowLimit: Int = 10,
+        scheme: ColorScheme = .dark,
+        textScale: CGFloat = CGFloat(TextSizeSetting.default.scale)
     ) {
         let content = view
             .frame(width: size.width, height: size.height)
-            .environment(\.colorScheme, .dark)
+            .environment(\.colorScheme, scheme)
+            .environment(\.textScale, textScale)
             .environment(\.snapshotMode, true)
             .environment(\.snapshotRowLimit, rowLimit)
             .background(background)

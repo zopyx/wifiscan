@@ -81,9 +81,9 @@ struct ChannelsView: View {
             if let advice = advice {
                 HStack(spacing: 5) {
                     Image(systemName: "sparkles")
-                        .font(.system(size: 9.5, weight: .bold))
+                        .scalableFont(9.5, .bold)
                     Text("Quietest here: channel \(advice.channel)")
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .scalableFont(10.5, .semibold)
                 }
                 .foregroundStyle(Palette.mint)
                 .padding(.horizontal, 9)
@@ -101,10 +101,10 @@ struct ChannelsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     Text("Channel occupancy")
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .scalableFont(12.5, .semibold)
                         .foregroundStyle(Palette.text)
                     Text("bar width = channel width · height = signal · \(windowText)")
-                        .font(.system(size: 10, weight: .medium))
+                        .scalableFont(10, .medium)
                         .foregroundStyle(Palette.textTertiary)
                     Spacer(minLength: 0)
                     HStack(spacing: 4) {
@@ -114,7 +114,7 @@ struct ChannelsView: View {
                                     .fill(Palette.signalColor(value))
                                     .frame(width: 8, height: 8)
                                 Text(label)
-                                    .font(.system(size: 9, weight: .medium))
+                                    .scalableFont(9, .medium)
                                     .foregroundStyle(Palette.textTertiary)
                             }
                         }
@@ -127,10 +127,10 @@ struct ChannelsView: View {
                 if bars.isEmpty {
                     VStack(spacing: 6) {
                         Image(systemName: "antenna.radiowaves.left.and.right.slash")
-                            .font(.system(size: 20, weight: .light))
+                            .scalableFont(20, .light)
                             .foregroundStyle(Palette.textTertiary)
                         Text("No access points on \(band.title)")
-                            .font(.system(size: 11, weight: .medium))
+                            .scalableFont(11, .medium)
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .frame(maxWidth: .infinity)
@@ -153,11 +153,11 @@ struct ChannelsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("Congestion per channel")
-                        .font(.system(size: 12, weight: .semibold))
+                        .scalableFont(12, .semibold)
                         .foregroundStyle(Palette.text)
                     Spacer()
                     Text("weighted by signal and width")
-                        .font(.system(size: 9.5, weight: .medium))
+                        .scalableFont(9.5, .medium)
                         .foregroundStyle(Palette.textTertiary)
                 }
 
@@ -174,7 +174,7 @@ struct ChannelsView: View {
                             }
                             .frame(maxWidth: .infinity)
                             Text("\(score.channel)")
-                                .font(.mono(8.5, .medium))
+                                .scalableFont(8.5, .medium, design: .monospaced)
                                 .foregroundStyle(score.networkCount > 0 ? Palette.textSecondary : Palette.textTertiary.opacity(0.6))
                         }
                     }
@@ -204,10 +204,10 @@ struct ChannelsView: View {
             VStack(alignment: .leading, spacing: 9) {
                 HStack(spacing: 6) {
                     Image(systemName: "sparkles")
-                        .font(.system(size: 11, weight: .semibold))
+                        .scalableFont(11, .semibold)
                         .foregroundStyle(Palette.mint)
                     Text("Recommendation")
-                        .font(.system(size: 11, weight: .semibold))
+                        .scalableFont(11, .semibold)
                         .foregroundStyle(Palette.text)
                     Spacer()
                 }
@@ -215,14 +215,14 @@ struct ChannelsView: View {
                 if let advice {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text("\(advice.channel)")
-                            .font(.display(30, .bold))
+                            .scalableFont(30, .bold, design: .rounded)
                             .foregroundStyle(Palette.mint)
                         Text("channel")
-                            .font(.system(size: 11, weight: .medium))
+                            .scalableFont(11, .medium)
                             .foregroundStyle(Palette.textTertiary)
                         Spacer(minLength: 4)
                         Text("\(advice.widthMHz) MHz")
-                            .font(.mono(9.5, .semibold))
+                            .scalableFont(9.5, .semibold, design: .monospaced)
                             .foregroundStyle(Palette.textSecondary)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -232,7 +232,7 @@ struct ChannelsView: View {
                             )
                         if advice.needsDFS {
                             Text("DFS")
-                                .font(.mono(9.5, .semibold))
+                                .scalableFont(9.5, .semibold, design: .monospaced)
                                 .foregroundStyle(Palette.amber)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
@@ -243,12 +243,12 @@ struct ChannelsView: View {
                         }
                     }
                     Text(recommendationSentence(advice))
-                        .font(.system(size: 10.5, weight: .medium))
+                        .scalableFont(10.5, .medium)
                         .foregroundStyle(Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Text("Nothing to compare in this band.")
-                        .font(.system(size: 10.5, weight: .medium))
+                        .scalableFont(10.5, .medium)
                         .foregroundStyle(Palette.textTertiary)
                 }
 
@@ -256,7 +256,7 @@ struct ChannelsView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Band plan")
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .scalableFont(9.5, .semibold)
                         .foregroundStyle(Palette.textTertiary)
                         .textCase(.uppercase)
                         .kerning(0.6)
@@ -266,11 +266,11 @@ struct ChannelsView: View {
                                 .fill(Palette.bandColor(candidate))
                                 .frame(width: 5, height: 5)
                             Text(candidate.title)
-                                .font(.system(size: 10.5, weight: .medium))
+                                .scalableFont(10.5, .medium)
                                 .foregroundStyle(band == candidate ? Palette.text : Palette.textSecondary)
                             Spacer()
                             Text("\(model.networks.filter { $0.band == candidate }.count)")
-                                .font(.mono(10, .semibold))
+                                .scalableFont(10, .semibold, design: .monospaced)
                                 .foregroundStyle(Palette.textSecondary)
                         }
                     }
@@ -297,7 +297,7 @@ struct ChannelsView: View {
         return GlassCard(padding: 14) {
             VStack(alignment: .leading, spacing: 8) {
                 Text("This band")
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .scalableFont(9.5, .semibold)
                     .foregroundStyle(Palette.textTertiary)
                     .textCase(.uppercase)
                     .kerning(0.6)
@@ -314,11 +314,11 @@ struct ChannelsView: View {
     private func factRow(_ label: String, _ value: String) -> some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.system(size: 10.5, weight: .medium))
+                .scalableFont(10.5, .medium)
                 .foregroundStyle(Palette.textTertiary)
             Spacer(minLength: 4)
             Text(value)
-                .font(.system(size: 10.5, weight: .semibold))
+                .scalableFont(10.5, .semibold)
                 .foregroundStyle(Palette.textSecondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
@@ -360,7 +360,7 @@ struct ChannelChart: View {
                 line.addLine(to: CGPoint(x: size.width - insets.trailing, y: y(rssi)))
                 context.stroke(line, with: .color(.white.opacity(rssi == -90 ? 0.16 : 0.07)), lineWidth: 1)
                 let label = Text("\(rssi)")
-                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .font(.mono(8, .medium))
                     .foregroundColor(Color.white.opacity(0.34))
                 context.draw(label, at: CGPoint(x: insets.leading - 5, y: y(rssi)), anchor: .trailing)
             }
@@ -379,7 +379,7 @@ struct ChannelChart: View {
 
                 if gx - lastLabelX > 22 || lastLabelX < 0 {
                     let label = Text("\(channel)")
-                        .font(.system(size: 8, weight: .semibold, design: .monospaced))
+                        .font(.mono(8, .semibold))
                         .foregroundColor(Color.white.opacity(0.38))
                     context.draw(label, at: CGPoint(x: gx, y: size.height - 8), anchor: .center)
                     lastLabelX = gx
@@ -425,7 +425,7 @@ struct ChannelChart: View {
                     labelContext.clip(to: rounded)
                     labelContext.draw(
                         Text("\(bar.rssi)")
-                            .font(.system(size: 7.5, weight: .semibold, design: .monospaced))
+                            .font(.mono(7.5, .semibold))
                             .foregroundColor(Color(red: 0.03, green: 0.05, blue: 0.09).opacity(0.85)),
                         at: CGPoint(x: rect.midX, y: rect.minY + 4),
                         anchor: .top

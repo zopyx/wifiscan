@@ -6,12 +6,15 @@ import AirScanCore
 struct AirScanApp: App {
     @State private var model = AppModel()
     @State private var help = HelpRouter()
+    @State private var settings = AppSettings.shared
 
     init() {
         // AirScan is a single-window utility: without this AppKit adds
         // "New Tab", "Show Tab Bar", "Show All Tabs" and "Move Tab to New Window"
         // to the menus of every WindowGroup. Must run before any window exists.
         NSWindow.allowsAutomaticWindowTabbing = false
+        // Deferred one runloop turn: NSApp is not fully set up inside App.init.
+        Task { @MainActor in AppSettings.shared.applyAppearance() }
         SnapshotHook.runIfRequested()
     }
 
@@ -35,15 +38,22 @@ struct AirScanApp: App {
 
         Window("Wifi AirScan Help", id: "help") {
             HelpView(router: help)
+                .environment(\.textScale, settings.textScale)
         }
         .defaultSize(width: 940, height: 640)
         .windowStyle(.hiddenTitleBar)
 
         Window("About \(AppInfo.name)", id: "about") {
             AboutView()
+                .environment(\.textScale, settings.textScale)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
+
+        Settings {
+            PreferencesView(settings: settings)
+                .environment(\.textScale, 1)
+        }
     }
 }
 

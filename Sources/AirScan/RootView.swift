@@ -4,6 +4,7 @@ import AirScanCore
 struct RootView: View {
     var model: AppModel
     @Environment(\.openWindow) private var openWindow
+    @State private var settings = AppSettings.shared
 
     var body: some View {
         ZStack {
@@ -25,7 +26,7 @@ struct RootView: View {
             }
         }
         .frame(minWidth: 1020, minHeight: 640)
-        .preferredColorScheme(.dark)
+        .environment(\.textScale, settings.textScale)
         .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in
             openAbout()
         }
@@ -68,10 +69,10 @@ struct ToastView: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "checkmark.circle.fill")
-                .font(.system(size: 11, weight: .semibold))
+                .scalableFont(11, .semibold)
                 .foregroundStyle(Palette.mint)
             Text(message)
-                .font(.system(size: 11.5, weight: .medium))
+                .scalableFont(11.5, .medium)
                 .foregroundStyle(Palette.text)
                 .lineLimit(1)
         }

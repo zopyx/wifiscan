@@ -124,9 +124,9 @@ struct NetworksView: View {
                     if clippedRowCount > 0 {
                         HStack(spacing: 6) {
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 8.5, weight: .bold))
+                                .scalableFont(8.5, .bold)
                             Text("\(clippedRowCount) more network\(clippedRowCount == 1 ? "" : "s") below")
-                                .font(.system(size: 10.5, weight: .medium))
+                                .scalableFont(10.5, .medium)
                         }
                         .foregroundStyle(Palette.textTertiary)
                         .frame(maxWidth: .infinity)
@@ -142,27 +142,27 @@ struct NetworksView: View {
     private var footer: some View {
         HStack(spacing: 8) {
             Image(systemName: "dot.radiowaves.left.and.right")
-                .font(.system(size: 9.5, weight: .semibold))
+                .scalableFont(9.5, .semibold)
                 .foregroundStyle(Palette.textTertiary)
             Text(model.demoMode ? "\(model.networks.count) networks · demo fixtures" : model.statusLine)
-                .font(.system(size: 10.5, weight: .medium))
+                .scalableFont(10.5, .medium)
                 .foregroundStyle(Palette.textTertiary)
             Text("·")
                 .foregroundStyle(Palette.textTertiary.opacity(0.5))
             Text(model.location == .granted ? "Names: visible" : (model.location == .unknown ? "Names: —" : "Names: hidden"))
-                .font(.system(size: 10.5, weight: .medium))
+                .scalableFont(10.5, .medium)
                 .foregroundStyle(model.location == .granted ? Palette.textTertiary : Palette.amber.opacity(0.8))
             Spacer(minLength: 0)
             if model.autoRefresh != .off {
                 HStack(spacing: 4) {
                     Circle().fill(Palette.mint).frame(width: 5, height: 5)
                     Text("auto \(model.autoRefresh.shortTitle)")
-                        .font(.system(size: 10, weight: .semibold))
+                        .scalableFont(10, .semibold)
                         .foregroundStyle(Palette.mint.opacity(0.9))
                 }
             }
             Text("⌘R rescan · ⌘F search · ⌘E export")
-                .font(.system(size: 10, weight: .medium))
+                .scalableFont(10, .medium)
                 .foregroundStyle(Palette.textTertiary.opacity(0.75))
         }
         .padding(.horizontal, 20)
@@ -186,10 +186,10 @@ struct ChannelPanel: View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: "chart.bar.xaxis")
-                    .font(.system(size: 10, weight: .semibold))
+                    .scalableFont(10, .semibold)
                     .foregroundStyle(Palette.cyan)
                 Text("Channel usage")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .scalableFont(11.5, .semibold)
                     .foregroundStyle(Palette.text)
 
                 ForEach([WiFiBand.band24, .band5, .band6], id: \.self) { candidate in
@@ -207,9 +207,9 @@ struct ChannelPanel: View {
                 if let recommendation = ChannelAnalysis.recommendation(for: model.networks, band: band) {
                     HStack(spacing: 5) {
                         Image(systemName: "sparkles")
-                            .font(.system(size: 9, weight: .bold))
+                            .scalableFont(9, .bold)
                         Text("quietest: channel \(recommendation.channel)")
-                            .font(.system(size: 10.5, weight: .semibold))
+                            .scalableFont(10.5, .semibold)
                     }
                     .foregroundStyle(Palette.mint)
                     .padding(.horizontal, 8)
@@ -222,7 +222,7 @@ struct ChannelPanel: View {
                     model.setShowChannelsPanel(false)
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
+                        .scalableFont(9, .bold)
                         .foregroundStyle(Palette.textTertiary)
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -233,7 +233,7 @@ struct ChannelPanel: View {
 
             if bars.isEmpty {
                 Text("No access points on \(band.title)")
-                    .font(.system(size: 11, weight: .medium))
+                    .scalableFont(11, .medium)
                     .foregroundStyle(Palette.textTertiary)
                     .frame(maxWidth: .infinity, minHeight: 168)
             } else {
@@ -261,10 +261,10 @@ struct ContentHeader: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.display(22, .bold))
+                    .scalableFont(22, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
                 Text(subtitle)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .scalableFont(11.5, .medium)
                     .foregroundStyle(Palette.textTertiary)
             }
             Spacer(minLength: 8)
@@ -298,25 +298,25 @@ struct SearchField: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .semibold))
+                .scalableFont(11, .semibold)
                 .foregroundStyle(Palette.textTertiary)
 
             if snapshot {
                 Text(text.isEmpty ? placeholder : text)
-                    .font(.system(size: 12, weight: .medium))
+                    .scalableFont(12, .medium)
                     .foregroundStyle(text.isEmpty ? Palette.textTertiary : Palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 TextField(placeholder, text: $text)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12, weight: .medium))
+                    .scalableFont(12, .medium)
                     .foregroundStyle(Palette.text)
                     .focused($focused)
             }
 
             if !text.isEmpty {
                 Image(systemName: "xmark.circle.fill")
-                    .font(.system(size: 10))
+                    .scalableFont(10)
                     .foregroundStyle(Palette.textTertiary)
                     .onTapGesture { text = "" }
             }
@@ -356,7 +356,7 @@ struct RefreshButton: View {
                     SpinnerView(size: 12, color: Palette.cyan)
                 } else {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .scalableFont(11.5, .semibold)
                 }
             }
             .frame(width: 28, height: 26)
@@ -386,9 +386,9 @@ struct AutoRefreshMenu: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "timer")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .scalableFont(10.5, .semibold)
                 Text(model.autoRefresh == .off ? "Auto" : model.autoRefresh.shortTitle)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .scalableFont(10.5, .semibold)
             }
             .foregroundStyle(model.autoRefresh == .off ? Palette.textSecondary : Palette.mint)
             .padding(.horizontal, 8)
@@ -406,7 +406,7 @@ struct AutoRefreshMenu: View {
         .popover(isPresented: $open, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Refresh automatically")
-                    .font(.system(size: 10, weight: .semibold))
+                    .scalableFont(10, .semibold)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 4)
@@ -422,7 +422,7 @@ struct AutoRefreshMenu: View {
                                 Image(systemName: "checkmark")
                             }
                         }
-                        .font(.system(size: 12))
+                        .scalableFont(12)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
@@ -444,7 +444,7 @@ struct ExportButton: View {
             model.exportCSV()
         } label: {
             Image(systemName: "square.and.arrow.up")
-                .font(.system(size: 11.5, weight: .semibold))
+                .scalableFont(11.5, .semibold)
                 .frame(width: 28, height: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -522,7 +522,7 @@ struct FilterBar: View {
                 if model.filter.isActive {
                     Button { model.resetFilter() } label: {
                         Text("Reset")
-                            .font(.system(size: 11, weight: .semibold))
+                            .scalableFont(11, .semibold)
                             .foregroundStyle(Palette.textTertiary)
                             .padding(.horizontal, 4)
                     }
@@ -537,7 +537,7 @@ struct FilterBar: View {
                     model.inspectorVisible.toggle()
                 } label: {
                     Image(systemName: "sidebar.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .scalableFont(11, .semibold)
                         .foregroundStyle(model.inspectorVisible ? Palette.cyan : Palette.textTertiary)
                         .frame(width: 24, height: 22)
                         .contentShape(Rectangle())
@@ -559,7 +559,7 @@ struct FilterBar: View {
                     HStack(spacing: 6) {
                         sectionLabel("Signal floor")
                         Text("\(model.filter.minRSSI) dBm")
-                            .font(.mono(9.5, .semibold))
+                            .scalableFont(9.5, .semibold, design: .monospaced)
                             .foregroundStyle(Palette.textSecondary)
                     }
                     .fixedSize()
@@ -617,7 +617,7 @@ struct FilterBar: View {
                 Spacer(minLength: 0)
 
                 Text("Matches any overlapping channel block.")
-                    .font(.system(size: 9.5, weight: .medium))
+                    .scalableFont(9.5, .medium)
                     .foregroundStyle(Palette.textTertiary)
                     .multilineTextAlignment(.trailing)
                     .frame(maxWidth: 170, alignment: .trailing)
@@ -639,7 +639,7 @@ struct FilterBar: View {
 extension FilterBar {
     func sectionLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 9.5, weight: .semibold))
+            .scalableFont(9.5, .semibold)
             .foregroundStyle(Palette.textTertiary)
             .textCase(.uppercase)
             .kerning(0.6)
@@ -655,7 +655,7 @@ struct FrequencyRangeControl: View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 5) {
                 Text("Frequency (MHz)")
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .scalableFont(9.5, .semibold)
                     .foregroundStyle(Palette.textTertiary)
                     .textCase(.uppercase)
                     .kerning(0.6)
@@ -664,7 +664,7 @@ struct FrequencyRangeControl: View {
                         model.setFrequencyRange(nil)
                     } label: {
                         Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 9))
+                            .scalableFont(9)
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .buttonStyle(.plain)
@@ -675,7 +675,7 @@ struct FrequencyRangeControl: View {
             HStack(spacing: 5) {
                 MHzField(text: mhzBinding(isMin: true), placeholder: "from")
                 Text("–")
-                    .font(.system(size: 10, weight: .medium))
+                    .scalableFont(10, .medium)
                     .foregroundStyle(Palette.textTertiary)
                 MHzField(text: mhzBinding(isMin: false), placeholder: "to")
 
@@ -723,12 +723,12 @@ struct MHzField: View {
         HStack(spacing: 0) {
             if snapshot {
                 Text(text.isEmpty ? placeholder : text)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .scalableFont(11, .medium, design: .monospaced)
                     .foregroundStyle(text.isEmpty ? Palette.textTertiary : Palette.text)
             } else {
                 TextField(placeholder, text: $text)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .scalableFont(11, .medium, design: .monospaced)
                     .foregroundStyle(Palette.text)
             }
         }
@@ -746,16 +746,16 @@ struct ChannelField: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "waveform.path")
-                .font(.system(size: 9.5, weight: .semibold))
+                .scalableFont(9.5, .semibold)
                 .foregroundStyle(Palette.textTertiary)
             if snapshot {
                 Text(text.isEmpty ? "e.g. 36 or 5GHz" : text)
-                    .font(.system(size: 11, weight: .medium))
+                    .scalableFont(11, .medium)
                     .foregroundStyle(text.isEmpty ? Palette.textTertiary : Palette.text)
             } else {
                 TextField("e.g. 36 or 5GHz", text: $text)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 11, weight: .medium))
+                    .scalableFont(11, .medium)
                     .foregroundStyle(Palette.text)
             }
         }
@@ -784,7 +784,7 @@ struct ToggleChip: View {
                         .padding(.horizontal, 1.5)
                 }
                 Text(title)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .scalableFont(10.5, .medium)
                     .lineLimit(1)
                     .fixedSize()
                     .foregroundStyle(isOn ? Palette.text : Palette.textSecondary)
@@ -803,9 +803,9 @@ struct SortControl: View {
         Button { open.toggle() } label: {
             HStack(spacing: 4) {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 9.5, weight: .bold))
+                    .scalableFont(9.5, .bold)
                 Text(model.filter.sortKey.rawValue)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .scalableFont(10.5, .semibold)
             }
             .foregroundStyle(Palette.textSecondary)
             .padding(.horizontal, 7)
@@ -828,7 +828,7 @@ struct SortControl: View {
                                 Image(systemName: model.filter.sortAscending ? "chevron.up" : "chevron.down")
                             }
                         }
-                        .font(.system(size: 12))
+                        .scalableFont(12)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
                         .contentShape(Rectangle())
@@ -888,10 +888,10 @@ struct ActiveFilterSummary: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal.decrease.circle.fill")
-                .font(.system(size: 10, weight: .semibold))
+                .scalableFont(10, .semibold)
                 .foregroundStyle(Palette.cyan)
             Text(summary)
-                .font(.system(size: 10.5, weight: .medium))
+                .scalableFont(10.5, .medium)
                 .foregroundStyle(Palette.textSecondary)
                 .lineLimit(1)
             Spacer(minLength: 0)
@@ -963,7 +963,7 @@ struct ColumnHeaderRow: View {
                     .kerning(0.6)
                 if model.filter.sortKey == key {
                     Image(systemName: model.filter.sortAscending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 7, weight: .bold))
+                        .scalableFont(7, .bold)
                 }
             }
             .foregroundStyle(model.filter.sortKey == key ? Palette.cyan : Palette.textTertiary)
@@ -989,7 +989,7 @@ struct NetworkRow: View {
             HStack(spacing: 7) {
                 SignalBars(rssi: network.rssi, height: 15)
                 Text("\(network.rssi)")
-                    .font(.mono(12, .semibold))
+                    .scalableFont(12, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.signalColor(network.rssi))
             }
             .frame(width: Metrics.columnSignal, alignment: .leading)
@@ -1004,7 +1004,7 @@ struct NetworkRow: View {
                             .lineLimit(1)
                         if network.isHidden {
                             Text(unnamedOrdinal.map { "hidden #\($0)" } ?? "hidden")
-                                .font(.system(size: 8.5, weight: .bold))
+                                .scalableFont(8.5, .bold)
                                 .foregroundStyle(Palette.amber)
                                 .padding(.horizontal, 4)
                                 .padding(.vertical, 1)
@@ -1014,7 +1014,7 @@ struct NetworkRow: View {
                             HStack(spacing: 3) {
                                 Circle().fill(Palette.mint).frame(width: 4, height: 4)
                                 Text("connected")
-                                    .font(.system(size: 8.5, weight: .bold))
+                                    .scalableFont(8.5, .bold)
                             }
                             .foregroundStyle(Palette.mint)
                             .padding(.horizontal, 4)
@@ -1048,10 +1048,10 @@ struct NetworkRow: View {
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(network.channel > 0 ? "\(network.channel)" : "—")
-                    .font(.mono(12, .semibold))
+                    .scalableFont(12, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.text)
                 Text(network.channel > 0 ? String(format: "%.0f MHz", network.frequencyMHz) : "")
-                    .font(.system(size: 9, weight: .medium))
+                    .scalableFont(9, .medium)
                     .foregroundStyle(Palette.textTertiary)
             }
             .frame(width: Metrics.columnChannel, alignment: .leading)
@@ -1067,7 +1067,7 @@ struct NetworkRow: View {
                         .frame(width: max(3, 34 * CGFloat(network.signalQuality) / 100), height: 4)
                 }
                 Text("\(network.signalQuality)%")
-                    .font(.mono(10.5, .medium))
+                    .scalableFont(10.5, .medium, design: .monospaced)
                     .foregroundStyle(Palette.textSecondary)
             }
             .frame(width: Metrics.columnQuality, alignment: .leading)
@@ -1113,14 +1113,14 @@ struct PermissionBanner: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "lock.shield")
-                .font(.system(size: 13, weight: .semibold))
+                .scalableFont(13, .semibold)
                 .foregroundStyle(Palette.amber)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Network names are hidden by macOS")
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .scalableFont(11.5, .semibold)
                     .foregroundStyle(Palette.text)
                 Text("Grant Location access to \(AppInfo.name) so the system reveals SSIDs and BSSIDs. Signal, channel and security are already live.")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .scalableFont(10.5, .medium)
                     .foregroundStyle(Palette.textSecondary)
             }
             Spacer(minLength: 0)
@@ -1154,10 +1154,10 @@ struct DemoBanner: View {
     var body: some View {
         HStack(spacing: 9) {
             Image(systemName: "wand.and.stars")
-                .font(.system(size: 12, weight: .semibold))
+                .scalableFont(12, .semibold)
                 .foregroundStyle(Palette.violet)
             Text("Demo data — these networks are fixtures, not your Wi-Fi hardware.")
-                .font(.system(size: 11, weight: .medium))
+                .scalableFont(11, .medium)
                 .foregroundStyle(Palette.textSecondary)
             Spacer(minLength: 0)
             Button("Exit demo") { model.disableDemoMode() }
@@ -1183,10 +1183,10 @@ struct ScanningPlaceholder: View {
         VStack(spacing: 12) {
             SpinnerView(size: 26, color: Palette.cyan)
             Text("Scanning for networks…")
-                .font(.system(size: 13, weight: .semibold))
+                .scalableFont(13, .semibold)
                 .foregroundStyle(Palette.textSecondary)
             Text("A full channel sweep takes a few seconds.")
-                .font(.system(size: 11))
+                .scalableFont(11)
                 .foregroundStyle(Palette.textTertiary)
         }
     }
@@ -1205,16 +1205,16 @@ struct EmptyStateView: View {
                     .strokeBorder(Palette.cyan.opacity(0.25), lineWidth: 1)
                     .frame(width: 74, height: 74)
                 Image(systemName: icon)
-                    .font(.system(size: 27, weight: .light))
+                    .scalableFont(27, .light)
                     .foregroundStyle(Palette.cyan)
             }
 
             Text(title)
-                .font(.display(17, .semibold))
+                .scalableFont(17, .semibold, design: .rounded)
                 .foregroundStyle(Palette.text)
 
             Text(message)
-                .font(.system(size: 12, weight: .medium))
+                .scalableFont(12, .medium)
                 .foregroundStyle(Palette.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 360)

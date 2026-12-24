@@ -59,7 +59,7 @@ struct InspectorView: View {
     private var header: some View {
         HStack(spacing: 8) {
             Text("Inspector")
-                .font(.system(size: 9.5, weight: .semibold))
+                .scalableFont(9.5, .semibold)
                 .textCase(.uppercase)
                 .kerning(1.1)
                 .foregroundStyle(Palette.textTertiary)
@@ -70,7 +70,7 @@ struct InspectorView: View {
                 model.inspectorVisible = false
             } label: {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .scalableFont(9, .bold)
                     .foregroundStyle(Palette.textSecondary)
                     .frame(width: 22, height: 22)
                     .background(
@@ -101,16 +101,16 @@ struct InspectorView: View {
                     .strokeBorder(Palette.cyan.opacity(0.18), lineWidth: 1)
                     .frame(width: 66, height: 66)
                 Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.system(size: 23, weight: .light))
+                    .scalableFont(23, .light)
                     .foregroundStyle(Palette.cyan.opacity(0.9))
             }
 
             Text("No network selected")
-                .font(.display(14, .semibold))
+                .scalableFont(14, .semibold, design: .rounded)
                 .foregroundStyle(Palette.text)
 
             Text("Pick a row to inspect channel, security and signal history.")
-                .font(.system(size: 11, weight: .medium))
+                .scalableFont(11, .medium)
                 .foregroundStyle(Palette.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -125,7 +125,7 @@ struct InspectorView: View {
     private func identity(_ network: WiFiNetwork) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(network.displayName)
-                .font(.display(16, .semibold))
+                .scalableFont(16, .semibold, design: .rounded)
                 .foregroundStyle(network.isHidden ? Palette.textSecondary : Palette.text)
                 .lineLimit(1)
                 .truncationMode(.tail)
@@ -139,7 +139,7 @@ struct InspectorView: View {
 
                 if network.isHidden {
                     Text("HIDDEN")
-                        .font(.system(size: 8.5, weight: .bold))
+                        .scalableFont(8.5, .bold)
                         .kerning(0.4)
                         .foregroundStyle(Palette.amber)
                         .padding(.horizontal, 6)
@@ -160,7 +160,7 @@ struct InspectorView: View {
                         .monospacedDigit()
                 }
             }
-            .font(.system(size: 10.5, weight: .medium))
+            .scalableFont(10.5, .medium)
             .foregroundStyle(Palette.textTertiary)
         }
     }
@@ -176,15 +176,15 @@ struct InspectorView: View {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(rssiText(network.rssi))
-                                .font(.display(34, .bold))
+                                .scalableFont(34, .bold, design: .rounded)
                                 .monospacedDigit()
                                 .foregroundStyle(tint)
                             Text("dBm")
-                                .font(.system(size: 11, weight: .semibold))
+                                .scalableFont(11, .semibold)
                                 .foregroundStyle(Palette.textSecondary)
                         }
                         Text(network.signalLabel)
-                            .font(.system(size: 11, weight: .semibold))
+                            .scalableFont(11, .semibold)
                             .foregroundStyle(tint.opacity(0.92))
                     }
 
@@ -193,7 +193,7 @@ struct InspectorView: View {
                     VStack(alignment: .trailing, spacing: 6) {
                         SignalBars(rssi: network.rssi, height: 22)
                         Text("\(network.signalBars) of 4")
-                            .font(.mono(9, .medium))
+                            .scalableFont(9, .medium, design: .monospaced)
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .padding(.top, 2)
@@ -201,25 +201,25 @@ struct InspectorView: View {
 
                 HStack(spacing: 8) {
                     Text("Quality")
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .scalableFont(9.5, .semibold)
                         .foregroundStyle(Palette.textTertiary)
                     QualityBar(fraction: CGFloat(network.signalQuality) / 100, tint: tint)
                     Text("\(network.signalQuality)%")
-                        .font(.mono(10, .semibold))
+                        .scalableFont(10, .semibold, design: .monospaced)
                         .foregroundStyle(Palette.textSecondary)
                         .frame(width: 31, alignment: .trailing)
                 }
 
                 HStack(spacing: 5) {
                     Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .scalableFont(8.5, .semibold)
                     Text(network.snr.map { "\($0) dB SNR" } ?? "SNR unavailable")
                     Spacer(minLength: 0)
                     if network.noise < 0 {
                         Text("noise \(network.noise) dBm")
                     }
                 }
-                .font(.mono(9.5, .medium))
+                .scalableFont(9.5, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
             }
         }
@@ -234,13 +234,13 @@ struct InspectorView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 6) {
                     Text("Signal history")
-                        .font(.system(size: 9.5, weight: .semibold))
+                        .scalableFont(9.5, .semibold)
                         .textCase(.uppercase)
                         .kerning(0.8)
                         .foregroundStyle(Palette.textTertiary)
                     Spacer(minLength: 0)
                     Text(historySummary(samples))
-                        .font(.mono(9, .medium))
+                        .scalableFont(9, .medium, design: .monospaced)
                         .foregroundStyle(Palette.textTertiary.opacity(0.9))
                 }
 
@@ -254,10 +254,10 @@ struct InspectorView: View {
                 } else {
                     VStack(spacing: 6) {
                         Image(systemName: "waveform.path.ecg")
-                            .font(.system(size: 15, weight: .light))
+                            .scalableFont(15, .light)
                             .foregroundStyle(Palette.textTertiary.opacity(0.75))
                         Text("History builds up as the scans repeat")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .scalableFont(10.5, .medium)
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .frame(maxWidth: .infinity)
@@ -298,12 +298,12 @@ struct InspectorView: View {
     private func statCell(_ label: String, _ value: String, tint: Color) -> some View {
         VStack(spacing: 1) {
             Text(label)
-                .font(.system(size: 8, weight: .semibold))
+                .scalableFont(8, .semibold)
                 .textCase(.uppercase)
                 .kerning(0.5)
                 .foregroundStyle(Palette.textTertiary.opacity(0.85))
             Text(value)
-                .font(.mono(10, .semibold))
+                .scalableFont(10, .semibold, design: .monospaced)
                 .monospacedDigit()
                 .foregroundStyle(tint)
         }
@@ -349,7 +349,7 @@ struct InspectorView: View {
         return GlassCard(padding: 12) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Details")
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .scalableFont(9.5, .semibold)
                     .textCase(.uppercase)
                     .kerning(0.8)
                     .foregroundStyle(Palette.textTertiary)
@@ -378,7 +378,7 @@ struct InspectorView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "doc.on.doc")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .scalableFont(9.5, .semibold)
                         Text("Copy name")
                     }
                     .frame(maxWidth: .infinity)
@@ -391,7 +391,7 @@ struct InspectorView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "number")
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .scalableFont(9.5, .semibold)
                         Text("Copy BSSID")
                     }
                     .frame(maxWidth: .infinity)
@@ -449,7 +449,7 @@ private struct ConnectedChip: View {
                 .fill(Palette.mint)
                 .frame(width: 4.5, height: 4.5)
             Text("Connected")
-                .font(.system(size: 9, weight: .bold))
+                .scalableFont(9, .bold)
         }
         .foregroundStyle(Palette.mint)
         .padding(.horizontal, 6)
@@ -494,12 +494,12 @@ private struct InspectorDetailRow: View {
     var body: some View {
         HStack(spacing: 8) {
             Text(label)
-                .font(.system(size: 10.5, weight: .medium))
+                .scalableFont(10.5, .medium)
                 .foregroundStyle(Palette.textSecondary)
                 .lineLimit(1)
             Spacer(minLength: 6)
             Text(value)
-                .font(.mono(10.5, .medium))
+                .scalableFont(10.5, .medium, design: .monospaced)
                 .monospacedDigit()
                 .foregroundStyle(Palette.text)
                 .lineLimit(1)
@@ -587,8 +587,10 @@ private struct InspectorSparkline: View {
                     style: StrokeStyle(lineWidth: 1, dash: [3, 3])
                 )
 
+                // Canvas needs a real Text, not a modified view; chart annotation
+                // labels stay at their fixed size.
                 let floorLabel = Text("noise −\(Int(abs(noise)))")
-                    .font(.system(size: 7.5, weight: .medium, design: .monospaced))
+                    .font(.mono(7.5, .medium))
                     .foregroundColor(Color.white.opacity(0.30))
                 context.draw(
                     floorLabel,
@@ -644,7 +646,7 @@ private struct InspectorSparkline: View {
             // dBm gutter labels
             for level in [rawMax, rawMin] {
                 let label = Text(axisLabel(level))
-                    .font(.system(size: 8, weight: .medium, design: .monospaced))
+                    .font(.mono(8, .medium))
                     .foregroundColor(Color.white.opacity(0.38))
                 context.draw(
                     label,

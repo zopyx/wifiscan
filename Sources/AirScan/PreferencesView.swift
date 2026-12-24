@@ -1,0 +1,156 @@
+import SwiftUI
+import AppKit
+import AirScanCore
+
+/// User preferences that apply to the whole app: appearance and interface text size.
+/// One shared instance keeps the Settings window, the menu bar and every open
+/// window in sync without threading an environment object through every scene.
+@MainActor
+@Observable
+final class AppSettings {
+    static let shared = AppSettings()
+
+    var appearance: AppAppearance {
+        didSet {
+            guard appearance != oldValue else { return }
+            save()
+            applyAppearance()
+        }
+    }
+
+    var textSize: TextSizeSetting {
+        didSet {
+            guard textSize != oldValue else { return }
+            save()
+        }
+    }
+
+    var textScale: CGFloat { CGFloat(textSize.scale) }
+
+    private static let appearanceKey = "AirScan.appearance"
+    private static let textSizeKey = "AirScan.textSize"
+
+    init() {
+        let defaults = UserDefaults.standard
+        appearance = defaults.string(forKey: Self.appearanceKey)
+            .flatMap(AppAppearance.init(rawValue:)) ?? .system
+        textSize = defaults.string(forKey: Self.textSizeKey)
+            .flatMap(TextSizeSetting.init(rawValue:)) ?? .default
+    }
+
+    private func save() {
+        let defaults = UserDefaults.standard
+        defaults.set(appearance.rawValue, forKey: Self.appearanceKey)
+        defaults.set(textSize.rawValue, forKey: Self.textSizeKey)
+    }
+
+    /// One AppKit switch covers every window, the menu bar and the Settings panel —
+    /// `preferredColorScheme` only reaches the view it is attached to.
+    func applyAppearance() {
+        switch appearance {
+        case .system:
+            NSApp?.appearance = nil
+        case .light:
+            NSApp?.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            NSApp?.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+}
+
+/// The Preferences window, reachable with ⌘, like every other macOS app.
+struct PreferencesView: View {
+    @Bindable var settings: AppSettings
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Preferences")
+                        .scalableFont(20, .bold, design: .rounded)
+                        .foregroundStyle(Palette.text)
+                    Spacer()
+                }
+
+                section("Appearance") {
+                    HStack(spacing: 8) {
+                        ForEach(AppAppearance.allCases) { choice in
+                            choiceChip(choice.title, selected: settings.appearance == choice, icon: icon(for: choice)) {
+                                settings.appearance = choice
+                            }
+                        }
+                    }
+                }
+
+                section("Text size") {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 8) {
+                            ForEach(TextSizeSetting.allCases) { choice in
+                                choiceChip(choice.title, selected: settings.textSize == choice, icon: nil) {
+                                    settings.textSize = choice
+                                }
+                            }
+                        }
+                        Text("Channel 36 · 80 MHz · −48 dBm · WPA3")
+                            .font(.system(size: 12 * CGFloat(settings.textSize.scale), weight: .medium))
+                            .foregroundStyle(Palette.textSecondary)
+                            .padding(.top, 2)
+                        Text("Preview — the list, channel diagram and speed test all follow this size.")
+                            .scalableFont(10.5, .medium)
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(22)
+        }
+        .frame(width: 470, height: 300)
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(title.uppercased())
+                .scalableFont(9.5, .semibold)
+                .kerning(0.7)
+                .foregroundStyle(Palette.textTertiary)
+            content()
+        }
+    }
+
+    private func icon(for choice: AppAppearance) -> String {
+        switch choice {
+        case .system: return "circle.lefthalf.filled"
+        case .light: return "sun.max"
+        case .dark: return "moon"
+        }
+    }
+
+    private func choiceChip(_ title: String, selected: Bool, icon: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let icon {
+                    Image(systemName: icon)
+                        .scalableFont(10, .semibold)
+                }
+                Text(title)
+                    .scalableFont(11.5, .semibold)
+            }
+            .foregroundStyle(selected ? Palette.ink : Palette.textSecondary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? Palette.cyan : Palette.wash(0.06))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(selected ? Palette.wash(0.25) : Palette.hairline, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}

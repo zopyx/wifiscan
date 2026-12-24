@@ -64,10 +64,10 @@ struct SidebarView: View {
             AppMark(size: 32)
             VStack(alignment: .leading, spacing: 1) {
                 Text(AppInfo.name)
-                    .font(.display(17, .bold))
+                    .scalableFont(19, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
                 Text("Wi-Fi scanner")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .scalableFont(12, .medium)
                     .foregroundStyle(Palette.textTertiary)
             }
             Spacer(minLength: 0)
@@ -103,7 +103,7 @@ struct SidebarView: View {
     private var glance: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("At a glance")
-                .font(.system(size: 9.5, weight: .semibold))
+                .scalableFont(11, .semibold)
                 .foregroundStyle(Palette.textTertiary)
                 .textCase(.uppercase)
                 .kerning(0.8)
@@ -121,7 +121,7 @@ struct SidebarView: View {
         let total = max(1, model.networks.count)
         return HStack(spacing: 8) {
             Text(band == .unknown ? "?" : band.short)
-                .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                .scalableFont(10.5, .bold, design: .rounded)
                 .foregroundStyle(Palette.bandColor(band))
                 .frame(width: 24, alignment: .leading)
 
@@ -136,7 +136,7 @@ struct SidebarView: View {
             .frame(height: 5)
 
             Text("\(count)")
-                .font(.mono(10.5, .semibold))
+                .scalableFont(12, .semibold, design: .monospaced)
                 .foregroundStyle(count > 0 ? Palette.textSecondary : Palette.textTertiary)
                 .frame(width: 18, alignment: .trailing)
         }
@@ -160,7 +160,7 @@ struct SidebarView: View {
                     .fill(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .frame(width: 6, height: 6)
                 Text(unresolved ? "CHECKING WI-FI" : (info.powerOn ? "CONNECTED" : "WI-FI OFF"))
-                    .font(.system(size: 8.5, weight: .bold))
+                    .scalableFont(10, .bold)
                     .foregroundStyle(unresolved ? Palette.textTertiary : (info.powerOn ? Palette.mint : Palette.rose))
                     .kerning(0.9)
                 Spacer(minLength: 0)
@@ -170,24 +170,24 @@ struct SidebarView: View {
             }
 
             Text(ssid ?? (model.namesRedacted ? "Name hidden" : (unresolved ? "—" : "Not connected")))
-                .font(.system(size: 12.5, weight: .semibold))
+                .scalableFont(14.5, .semibold)
                 .foregroundStyle(Palette.text)
                 .lineLimit(1)
 
             HStack(spacing: 8) {
                 SignalBars(rssi: rssi, height: 11)
                 Text("\(rssi) dBm")
-                    .font(.mono(10.5, .medium))
+                    .scalableFont(12, .medium, design: .monospaced)
                     .foregroundStyle(Palette.textSecondary)
                 Spacer(minLength: 0)
                 Text(info.channel > 0 ? "ch \(channel)" : "—")
-                    .font(.mono(10.5, .medium))
+                    .scalableFont(12, .medium, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
             }
 
             if info.transmitRate > 0 {
                 Text("\(Int(info.transmitRate)) Mbps · \(info.phy ?? "—")")
-                    .font(.system(size: 10, weight: .medium))
+                    .scalableFont(12, .medium)
                     .foregroundStyle(Palette.textTertiary)
             }
         }
@@ -213,12 +213,12 @@ struct SidebarView: View {
                     SpinnerView(size: 12, color: Color(red: 0.03, green: 0.06, blue: 0.10))
                 } else {
                     Image(systemName: "arrow.triangle.2.circlepath")
-                        .font(.system(size: 11.5, weight: .bold))
+                        .scalableFont(13, .bold)
                 }
                 Text(model.isScanning ? "Scanning…" : "Scan now")
                 Spacer(minLength: 0)
                 Text("⌘R")
-                    .font(.system(size: 10, weight: .semibold))
+                    .scalableFont(11.5, .semibold)
                     .opacity(0.55)
             }
             .frame(maxWidth: .infinity)
@@ -230,12 +230,12 @@ struct SidebarView: View {
     private var statusFooter: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(model.statusLine)
-                .font(.system(size: 10, weight: .medium))
+                .scalableFont(12, .medium)
                 .foregroundStyle(Palette.textTertiary)
                 .lineLimit(1)
             if let last = model.lastScan {
                 Text("Scanned \(Self.timeFormatter.string(from: last))")
-                    .font(.system(size: 10, weight: .medium))
+                    .scalableFont(12, .medium)
                     .foregroundStyle(Palette.textTertiary.opacity(0.75))
             }
         }
@@ -245,9 +245,9 @@ struct SidebarView: View {
         Button(action: onAbout) {
             HStack(spacing: 7) {
                 Image(systemName: "info.circle")
-                    .font(.system(size: 11, weight: .semibold))
+                    .scalableFont(12.5, .semibold)
                 Text("About \(AppInfo.name)")
-                    .font(.system(size: 11, weight: .medium))
+                    .scalableFont(12.5, .medium)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Palette.textSecondary)
@@ -278,16 +278,16 @@ private struct NavRow: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: section.symbol)
-                    .font(.system(size: 12, weight: .semibold))
+                    .scalableFont(13.5, .semibold)
                     .frame(width: 18)
                     .foregroundStyle(isSelected ? Palette.cyan : Palette.textSecondary)
                 Text(section.title)
-                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                    .scalableFont(14, isSelected ? .semibold : .medium)
                     .foregroundStyle(isSelected ? Palette.text : Palette.textSecondary)
                 Spacer(minLength: 0)
                 if let badge {
                     Text(badge)
-                        .font(.mono(10, .semibold))
+                        .scalableFont(11.5, .semibold, design: .monospaced)
                         .foregroundStyle(isSelected ? Palette.cyan : Palette.textTertiary)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)

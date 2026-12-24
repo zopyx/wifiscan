@@ -104,7 +104,6 @@ struct SpeedTestView: View {
             .padding(.top, 18)
             .padding(.bottom, 18)
         }
-        .environment(\.colorScheme, .dark)
         .onDisappear { job?.cancel() }
     }
 
@@ -114,10 +113,10 @@ struct SpeedTestView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Speed test")
-                    .font(.display(24, .bold))
+                    .scalableFont(24, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
                 Text(shownServer?.display ?? "Not measured yet — \(Int(options.duration)) s per direction · \(options.parallelDownload) streams")
-                    .font(.system(size: 11, weight: .medium))
+                    .scalableFont(11, .medium)
                     .foregroundStyle(Palette.textTertiary)
                     .lineLimit(1)
             }
@@ -161,7 +160,7 @@ struct SpeedTestView: View {
                 if !mlabServers.isEmpty {
                     divider
                     Text("M-LAB SERVERS")
-                        .font(.mono(8, .semibold))
+                        .scalableFont(9, .semibold, design: .monospaced)
                         .kerning(0.7)
                         .foregroundStyle(Palette.textTertiary)
                         .padding(.horizontal, 9)
@@ -182,7 +181,7 @@ struct SpeedTestView: View {
                         .buttonStyle(GhostButtonStyle(tint: Palette.mint))
                     if let customError {
                         Text(customError)
-                            .font(.mono(8.5, .medium))
+                            .scalableFont(9.5, .medium, design: .monospaced)
                             .foregroundStyle(Palette.rose)
                     }
                 }
@@ -205,7 +204,7 @@ struct SpeedTestView: View {
     private var customServerField: some View {
         if snapshot {
             Text("https://speed.example.org/backend")
-                .font(.mono(10, .medium))
+                .scalableFont(11, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 8)
@@ -214,7 +213,7 @@ struct SpeedTestView: View {
         } else {
             TextField("https://speed.example.org/backend", text: $customURL)
                 .textFieldStyle(.plain)
-                .font(.mono(10, .medium))
+                .scalableFont(11, .medium, design: .monospaced)
                 .foregroundStyle(Palette.text)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 6)
@@ -248,11 +247,11 @@ struct SpeedTestView: View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: selected ? "checkmark" : "circle")
-                    .font(.system(size: 8.5, weight: .bold))
+                    .scalableFont(8.5, .bold)
                     .foregroundStyle(selected ? Palette.mint : Palette.textTertiary.opacity(0.5))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.text)
-                    Text(detail).font(.mono(9, .medium)).foregroundStyle(Palette.textTertiary)
+                    Text(title).scalableFont(11, .semibold).foregroundStyle(Palette.text)
+                    Text(detail).scalableFont(9, .medium, design: .monospaced).foregroundStyle(Palette.textTertiary)
                 }
                 Spacer(minLength: 10)
             }
@@ -268,13 +267,13 @@ struct SpeedTestView: View {
     private func chip(symbol: String, title: String, detail: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 9.5, weight: .bold))
+                .scalableFont(10.5, .bold)
                 .foregroundStyle(Palette.textTertiary)
             Text(title)
-                .font(.system(size: 11, weight: .semibold))
+                .scalableFont(12, .semibold)
                 .foregroundStyle(Palette.text)
             Text(detail)
-                .font(.mono(9.5, .medium))
+                .scalableFont(10.5, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
         }
         .padding(.horizontal, 10)
@@ -314,17 +313,17 @@ struct SpeedTestView: View {
             }
             if let failure {
                 Text(failure)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .scalableFont(11.5, .medium)
                     .foregroundStyle(Palette.rose)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let shownResult {
                 Text(summary(shownResult))
-                    .font(.mono(9.5, .regular))
+                    .scalableFont(10.5, .regular, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text("\(options.parallelDownload) downloads and \(options.parallelUpload) uploads in parallel, \(Int(options.duration)) s each. A separate probe measures how much latency the load adds.")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .scalableFont(11.5, .medium)
                     .foregroundStyle(Palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -336,21 +335,21 @@ struct SpeedTestView: View {
         GlassCard(padding: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(label)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .scalableFont(11, .semibold)
                     .foregroundStyle(Palette.textTertiary)
                     .textCase(.uppercase)
                     .kerning(0.5)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(value)
-                        .font(.display(26, .bold))
+                        .scalableFont(26, .bold, design: .rounded)
                         .foregroundStyle(tint)
                         .monospacedDigit()
                     Text(unit)
-                        .font(.mono(9.5, .medium))
+                        .scalableFont(11, .medium, design: .monospaced)
                         .foregroundStyle(Palette.textTertiary)
                     Spacer(minLength: 4)
                     Text(detail)
-                        .font(.mono(9, .medium))
+                        .scalableFont(10.5, .medium, design: .monospaced)
                         .foregroundStyle(Palette.textTertiary)
                         .lineLimit(1)
                 }
@@ -428,7 +427,7 @@ struct SpeedTestView: View {
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 10) {
                 Text(points.isEmpty ? "Live rate" : "Last \(points.count) readings · smoothed")
-                    .font(.mono(8.5, .semibold))
+                    .scalableFont(9.5, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
                 Spacer()
                 legendDot(color: Palette.cyan, label: "Download")
@@ -448,7 +447,7 @@ struct SpeedTestView: View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 6, height: 6)
             Text(label)
-                .font(.mono(8.5, .medium))
+                .scalableFont(9.5, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textSecondary)
         }
     }
@@ -536,7 +535,7 @@ struct SpeedTestView: View {
     private func optionRow<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         HStack(alignment: .center, spacing: 12) {
             Text(title)
-                .font(.system(size: 10, weight: .semibold))
+                .scalableFont(11.5, .semibold)
                 .foregroundStyle(Palette.textTertiary)
                 .frame(width: 118, alignment: .leading)
             HStack(spacing: 6) { content() }
@@ -547,7 +546,7 @@ struct SpeedTestView: View {
     private func optionChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 10.5, weight: .semibold))
+                .scalableFont(12, .semibold)
                 .foregroundStyle(selected ? Palette.ink : Palette.textSecondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
@@ -574,14 +573,14 @@ struct SpeedTestView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 5) {
                     Image(systemName: symbol)
-                        .font(.system(size: 9, weight: .bold))
+                        .scalableFont(10, .bold)
                         .foregroundStyle(tint)
                     Text(title)
-                        .font(.system(size: 10, weight: .semibold))
+                        .scalableFont(11, .semibold)
                         .foregroundStyle(Palette.textSecondary)
                 }
                 Text(body)
-                    .font(.system(size: 9.5, weight: .regular))
+                    .scalableFont(10.5, .regular)
                     .foregroundStyle(Palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -598,7 +597,7 @@ struct SpeedTestView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: running ? "stop.fill" : "bolt.fill")
-                        .font(.system(size: 10, weight: .bold))
+                        .scalableFont(11, .bold)
                     Text(running ? "Stop" : (shownResult == nil ? "Start test" : "Run again"))
                 }
             }
@@ -611,15 +610,15 @@ struct SpeedTestView: View {
                     ProgressView().controlSize(.small).scaleEffect(0.7).frame(width: 12, height: 12)
                 }
                 Text(statusText)
-                    .font(.system(size: 11, weight: .semibold))
+                    .scalableFont(12, .semibold)
                     .foregroundStyle(running ? Palette.textSecondary : Palette.textTertiary)
             }
 
             Spacer()
 
             HStack(spacing: 5) {
-                Image(systemName: "lock.shield").font(.system(size: 9, weight: .bold))
-                Text("Opt-in · nothing stored").font(.mono(9.5, .medium))
+                Image(systemName: "lock.shield").scalableFont(10, .bold)
+                Text("Opt-in · nothing stored").scalableFont(10.5, .medium, design: .monospaced)
             }
             .foregroundStyle(Palette.textTertiary)
         }
@@ -772,15 +771,15 @@ struct TachoGauge: View {
     private var readout: some View {
         VStack(spacing: 3) {
             Text(label.uppercased())
-                .font(.mono(8.5, .semibold))
+                .scalableFont(8.5, .semibold, design: .monospaced)
                 .kerning(0.8)
                 .foregroundStyle(Palette.textTertiary)
             Text(displayValue)
-                .font(.display(38, .bold))
+                .scalableFont(38, .bold, design: .rounded)
                 .foregroundStyle(Palette.text)
                 .monospacedDigit()
             Text("Mbps")
-                .font(.mono(9, .medium))
+                .scalableFont(9, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
         }
         .offset(y: 6)

@@ -51,7 +51,6 @@ struct AboutView: View {
         }
         .frame(width: Self.panelSize.width, height: Self.panelSize.height)
         .background(AppBackground())
-        .environment(\.colorScheme, .dark)
     }
 
     // MARK: - Hero
@@ -97,21 +96,21 @@ struct AboutView: View {
             .frame(height: 184)
 
             Text(AppInfo.name)
-                .font(.display(28, .bold))
+                .scalableFont(28, .bold, design: .rounded)
                 .foregroundStyle(Palette.text)
 
             Text("Version \(AppInfo.version) (\(AppInfo.build))")
-                .font(.mono(10.5, .medium))
+                .scalableFont(10.5, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
                 .padding(.top, 3)
 
             Text(AppInfo.buildStamp)
-                .font(.mono(9.5, .regular))
+                .scalableFont(9.5, .regular, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary.opacity(0.9))
                 .padding(.top, 1)
 
             Text("A native Wi-Fi scanner for macOS")
-                .font(.system(size: 12.5, weight: .medium))
+                .scalableFont(12.5, .medium)
                 .foregroundStyle(Palette.textSecondary)
                 .padding(.top, 6)
         }
@@ -196,7 +195,7 @@ struct AboutView: View {
         GlassCard(padding: 14, corner: Metrics.corner) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("What it does")
-                    .font(.system(size: 10, weight: .semibold))
+                    .scalableFont(10, .semibold)
                     .foregroundStyle(Palette.textTertiary)
                     .textCase(.uppercase)
                     .kerning(0.6)
@@ -228,18 +227,21 @@ struct AboutView: View {
     private func featureRow(icon: String, tint: Color, lead: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 10.5, weight: .bold))
+                .scalableFont(10.5, .bold)
                 .foregroundStyle(tint)
                 .frame(width: 22, height: 22)
                 .background(Circle().fill(tint.opacity(0.13)))
                 .overlay(Circle().strokeBorder(tint.opacity(0.20), lineWidth: 0.8))
 
-            (Text(lead).font(.system(size: 12, weight: .semibold)).foregroundColor(Palette.text)
+            // Drawn as one attributed string so the two weights can scale together;
+            // Text + Text concatenation does not accept view modifiers.
+            (Text(lead).font(.display(12, .semibold)).foregroundColor(Palette.text)
              + Text("  ")
-             + Text(text).font(.system(size: 12)).foregroundColor(Palette.textSecondary))
+             + Text(text).font(.system(size: 12, weight: .regular)).foregroundColor(Palette.textSecondary))
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.textScale, 1)
         }
         .padding(.vertical, 4)
     }
@@ -249,12 +251,12 @@ struct AboutView: View {
     private var privacyNote: some View {
         HStack(alignment: .top, spacing: 7) {
             Image(systemName: "lock.shield")
-                .font(.system(size: 10, weight: .semibold))
+                .scalableFont(10, .semibold)
                 .foregroundStyle(Palette.textTertiary)
                 .padding(.top, 1)
 
             Text("Network names are only visible when macOS grants Location access. No analytics, no tracking. The speed test you start yourself is the only connection the app makes.")
-                .font(.system(size: 10.5))
+                .scalableFont(10.5)
                 .foregroundStyle(Palette.textTertiary)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -268,13 +270,13 @@ struct AboutView: View {
             links
 
             Text("Independent utility by Andreas Jung · zopyx. Not affiliated with Apple Inc., WiFi Scan Lite or any other product.")
-                .font(.system(size: 9.5))
+                .scalableFont(9.5)
                 .foregroundStyle(Palette.textTertiary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("© 2026 Andreas Jung")
-                .font(.mono(9.5, .regular))
+                .scalableFont(9.5, .regular, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary.opacity(0.85))
         }
         .frame(maxWidth: .infinity)
@@ -284,7 +286,7 @@ struct AboutView: View {
         HStack(spacing: 8) {
             linkChip("andreas-jung.com", "https://andreas-jung.com", symbol: "person.crop.circle")
             Text("·")
-                .font(.mono(9.5, .regular))
+                .scalableFont(9.5, .regular, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary.opacity(0.6))
             linkChip("github.com/zopyx/wifiscan", "https://github.com/zopyx/wifiscan",
                      symbol: "chevron.left.forwardslash.chevron.right")
@@ -295,9 +297,9 @@ struct AboutView: View {
         Link(destination: URL(string: url)!) {
             HStack(spacing: 3) {
                 Image(systemName: symbol)
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .scalableFont(8.5, .semibold)
                 Text(title)
-                    .font(.mono(9.5, .medium))
+                    .scalableFont(9.5, .medium, design: .monospaced)
             }
             .foregroundStyle(Palette.cyan.opacity(0.9))
         }
@@ -314,7 +316,7 @@ struct AboutView: View {
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 10.5, weight: .bold))
+                        .scalableFont(10.5, .bold)
                     Text(copied ? "Copied" : "Copy diagnostics")
                 }
             }

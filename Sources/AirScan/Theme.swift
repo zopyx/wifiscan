@@ -1,34 +1,62 @@
 import SwiftUI
+import AppKit
 import AirScanCore
 
 // MARK: - Palette
 
+/// Colours that exist in a dark and a light variant. A dynamic `NSColor` resolves
+/// per appearance, so every existing `Palette.text` call site adapts without a
+/// colour-scheme lookup.
+extension Color {
+    static func adaptive(dark: (Double, Double, Double), light: (Double, Double, Double)) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let value = isDark ? dark : light
+            return NSColor(srgbRed: value.0, green: value.1, blue: value.2, alpha: 1)
+        })
+    }
+
+    /// White wash on dark surfaces, black wash on light ones.
+    static func wash(_ alpha: Double) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let level: CGFloat = isDark ? 1 : 0
+            return NSColor(srgbRed: level, green: level, blue: level, alpha: alpha)
+        })
+    }
+}
+
 enum Palette {
     // Ink
-    static let ink = Color(red: 0.043, green: 0.055, blue: 0.082)        // #0B0E15
-    static let inkDeep = Color(red: 0.027, green: 0.035, blue: 0.055)    // #07090E
-    static let inkRaised = Color(red: 0.078, green: 0.098, blue: 0.145)  // #141925
+    static let ink = Color.adaptive(dark: (0.043, 0.055, 0.082), light: (0.965, 0.973, 0.984))
+    static let inkDeep = Color.adaptive(dark: (0.027, 0.035, 0.055), light: (0.925, 0.941, 0.961))
+    static let inkRaised = Color.adaptive(dark: (0.078, 0.098, 0.145), light: (1.0, 1.0, 1.0))
+    static let pageTop = Color.adaptive(dark: (0.055, 0.078, 0.129), light: (0.973, 0.980, 0.992))
+    static let pageBottom = Color.adaptive(dark: (0.031, 0.043, 0.071), light: (0.902, 0.922, 0.949))
 
     // Text
-    static let text = Color(red: 0.949, green: 0.965, blue: 0.988)
-    static let textSecondary = Color(red: 0.639, green: 0.682, blue: 0.757)
-    static let textTertiary = Color(red: 0.447, green: 0.490, blue: 0.565)
+    static let text = Color.adaptive(dark: (0.949, 0.965, 0.988), light: (0.059, 0.090, 0.165))
+    static let textSecondary = Color.adaptive(dark: (0.639, 0.682, 0.757), light: (0.278, 0.333, 0.412))
+    static let textTertiary = Color.adaptive(dark: (0.447, 0.490, 0.565), light: (0.392, 0.455, 0.545))
 
-    // Accents
-    static let cyan = Color(red: 0.133, green: 0.827, blue: 0.933)       // #22D3EE
-    static let indigo = Color(red: 0.388, green: 0.400, blue: 0.945)     // #6366F1
-    static let mint = Color(red: 0.204, green: 0.827, blue: 0.600)       // #34D399
-    static let violet = Color(red: 0.655, green: 0.545, blue: 0.980)     // #A78BFA
-    static let amber = Color(red: 0.984, green: 0.749, blue: 0.141)      // #FBBF24
-    static let orange = Color(red: 0.984, green: 0.573, blue: 0.235)     // #FB923C
-    static let rose = Color(red: 0.984, green: 0.443, blue: 0.522)       // #FB7185
+    // Accents — darkened in light mode so contrast on white stays above 4:1
+    static let cyan = Color.adaptive(dark: (0.133, 0.827, 0.933), light: (0.031, 0.569, 0.698))
+    static let indigo = Color.adaptive(dark: (0.388, 0.400, 0.945), light: (0.310, 0.275, 0.898))
+    static let mint = Color.adaptive(dark: (0.204, 0.827, 0.600), light: (0.020, 0.588, 0.412))
+    static let violet = Color.adaptive(dark: (0.655, 0.545, 0.980), light: (0.486, 0.227, 0.929))
+    static let amber = Color.adaptive(dark: (0.984, 0.749, 0.141), light: (0.706, 0.325, 0.035))
+    static let orange = Color.adaptive(dark: (0.984, 0.573, 0.235), light: (0.918, 0.345, 0.047))
+    static let rose = Color.adaptive(dark: (0.984, 0.443, 0.522), light: (0.882, 0.114, 0.282))
 
     // Surfaces
-    static let surface = Color.white.opacity(0.045)
-    static let surfaceStrong = Color.white.opacity(0.075)
-    static let surfaceHover = Color.white.opacity(0.065)
-    static let hairline = Color.white.opacity(0.085)
-    static let hairlineSoft = Color.white.opacity(0.05)
+    static func wash(_ alpha: Double) -> Color { Color.wash(alpha) }
+    static let surface = Color.wash(0.045)
+    static let surfaceStrong = Color.wash(0.075)
+    static let surfaceHover = Color.wash(0.065)
+    static let hairline = Color.wash(0.085)
+    static let hairlineSoft = Color.wash(0.05)
+    static let cardTop = Color.wash(0.065)
+    static let cardBottom = Color.wash(0.028)
 
     static let accentGradient = LinearGradient(
         colors: [cyan, indigo],
@@ -54,7 +82,7 @@ enum Palette {
     static func signalColor(_ rssi: Int) -> Color {
         switch rssi {
         case (-55)...: return mint
-        case -65 ..< -55: return Color(red: 0.639, green: 0.902, blue: 0.208) // lime
+        case -65 ..< -55: return Color.adaptive(dark: (0.639, 0.902, 0.208), light: (0.365, 0.635, 0.063))
         case -75 ..< -65: return amber
         case -85 ..< -75: return orange
         default: return rose
@@ -105,6 +133,40 @@ extension Font {
     static let sectionTitle = Font.system(size: 12, weight: .semibold)
 }
 
+// MARK: - Text scaling
+
+private struct TextScaleKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
+extension EnvironmentValues {
+    /// Multiplier applied to every interface font. Set once at each window root
+    /// from the user's text-size preference.
+    var textScale: CGFloat {
+        get { self[TextScaleKey.self] }
+        set { self[TextScaleKey.self] = newValue }
+    }
+}
+
+/// Scales a font with the preference. Used instead of `.font(.system(size:))` so a
+/// single environment value resizes the whole interface.
+struct ScaledFont: ViewModifier {
+    @Environment(\.textScale) private var scale
+    var size: CGFloat
+    var weight: Font.Weight
+    var design: Font.Design
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: (size * scale * 10).rounded() / 10, weight: weight, design: design))
+    }
+}
+
+extension View {
+    func scalableFont(_ size: CGFloat, _ weight: Font.Weight = .regular, design: Font.Design = .default) -> some View {
+        modifier(ScaledFont(size: size, weight: weight, design: design))
+    }
+}
+
 // MARK: - Background
 
 struct AppBackground: View {
@@ -112,9 +174,9 @@ struct AppBackground: View {
         ZStack {
             Palette.inkDeep
             LinearGradient(
-                colors: [Color(red: 0.055, green: 0.078, blue: 0.129),
+                colors: [Palette.pageTop,
                          Palette.inkDeep,
-                         Color(red: 0.031, green: 0.043, blue: 0.071)],
+                         Palette.pageBottom],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -164,7 +226,7 @@ struct GlassCard<Content: View>: View {
             .background(
                 RoundedRectangle(cornerRadius: corner, style: .continuous)
                     .fill(LinearGradient(
-                        colors: [Color.white.opacity(0.065), Color.white.opacity(0.028)],
+                        colors: [Palette.cardTop, Palette.cardBottom],
                         startPoint: .top,
                         endPoint: .bottom
                     ))
@@ -237,7 +299,7 @@ struct GhostButtonStyle: ButtonStyle {
             .padding(.vertical, vertical)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(configuration.isPressed ? 0.12 : 0.06))
+                    .fill(Palette.wash(configuration.isPressed ? 0.12 : 0.06))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -263,7 +325,7 @@ struct AccentButtonStyle: ButtonStyle {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: compact ? 9 : 11, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.25), lineWidth: 1)
+                    .strokeBorder(Palette.wash(0.25), lineWidth: 1)
             )
             .shadow(color: Palette.cyan.opacity(configuration.isPressed ? 0.15 : 0.30), radius: 12, y: 4)
             .contentShape(Rectangle())
@@ -283,7 +345,7 @@ struct SignalBars: View {
             ForEach(0..<bars, id: \.self) { index in
                 let isLit = index < lit
                 RoundedRectangle(cornerRadius: 1.4, style: .continuous)
-                    .fill(isLit ? Palette.signalColor(rssi) : Color.white.opacity(0.13))
+                    .fill(isLit ? Palette.signalColor(rssi) : Palette.wash(0.13))
                     .frame(width: 4, height: height * barHeight(index))
             }
         }
@@ -399,7 +461,7 @@ struct StatTile: View {
         .padding(.vertical, 11)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.04))
+                .fill(Palette.wash(0.04))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -436,10 +498,10 @@ struct FilterChip: View {
         .padding(.vertical, 5)
         .fixedSize(horizontal: true, vertical: false)
         .background(
-            Capsule().fill(isOn ? AnyShapeStyle(tint) : AnyShapeStyle(Color.white.opacity(0.055)))
+            Capsule().fill(isOn ? AnyShapeStyle(tint) : AnyShapeStyle(Palette.wash(0.055)))
         )
         .overlay(
-            Capsule().strokeBorder(isOn ? Color.white.opacity(0.28) : Palette.hairline, lineWidth: 1)
+            Capsule().strokeBorder(isOn ? Palette.wash(0.28) : Palette.hairline, lineWidth: 1)
         )
         .contentShape(Capsule())
     }
