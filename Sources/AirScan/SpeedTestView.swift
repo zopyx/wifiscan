@@ -805,7 +805,9 @@ struct TachoGauge: View {
                 .scalableFont(9, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
         }
-        .offset(y: 6)
+        // The pivot sits at 55 % of the height and the needle sweeps the 270° arc,
+        // so the readout belongs in the open wedge below it — not on the pivot.
+        .offset(y: 86)
     }
 
     private let startAngle: Double = 135
