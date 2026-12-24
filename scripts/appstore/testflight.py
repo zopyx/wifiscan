@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 GROUP_NAME = "Internal Testers"
-WHAT_TO_TEST = """Wifi AirScan 1.0.3 (build 5) — please look at:
+WHAT_TO_TEST = """Wifi AirScan 1.1.0 (build 6) — please look at:
 
 • Speed test: separate Download (cyan) and Upload (violet) graphs, each scaled to its own peak; Start button directly under the stat cards; tachometer readout now below the needle.
 • Preferences (⌘,): Appearance System/Light/Dark, text size (⌘+ / ⌘− too), 13 languages, signal display dBm or %.
