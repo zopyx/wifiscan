@@ -459,21 +459,32 @@ struct SpeedTestView: View {
     // MARK: Chart
 
     private var chart: some View {
-        let points = Array(series.suffix(600))
-        return VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 8) {
+            chartPanel(title: t("Download"), color: Palette.cyan,
+                       points: Array(series.filter { $0.stage == .download }.suffix(600)))
+            chartPanel(title: t("Upload"), color: Palette.violet,
+                       points: Array(series.filter { $0.stage == .upload }.suffix(600)))
+        }
+    }
+
+    /// One graph per direction: download and upload run in separate phases with
+    /// different magnitudes, so a shared axis squashed the upload trace.
+    private func chartPanel(title: String, color: Color, points: [SpeedTestUpdate]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 10) {
-                Text(points.isEmpty ? t("Live rate") : "Last \(points.count) readings · smoothed")
+                legendDot(color: color, label: title)
+                Spacer()
+                Text(points.isEmpty
+                     ? t("No readings yet")
+                     : "\(t("Peak")) \(String(format: "%.1f", points.map(\.smoothedMbps).max() ?? 0)) Mbps")
                     .scalableFont(9.5, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
-                Spacer()
-                legendDot(color: Palette.cyan, label: t("Download"))
-                legendDot(color: Palette.violet, label: t("Upload"))
             }
             .padding(.horizontal, 2)
             Canvas { context, size in
-                drawChart(context: context, size: size, points: points)
+                drawChart(context: context, size: size, points: points, tint: color)
             }
-            .frame(height: 118)
+            .frame(height: 86)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.surface))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.hairlineSoft, lineWidth: 1))
         }
@@ -488,7 +499,7 @@ struct SpeedTestView: View {
         }
     }
 
-    private func drawChart(context: GraphicsContext, size: CGSize, points: [SpeedTestUpdate]) {
+    private func drawChart(context: GraphicsContext, size: CGSize, points: [SpeedTestUpdate], tint: Color) {
         guard points.count > 1 else { return }
         let peak = max(points.map(\.smoothedMbps).max() ?? 1, 1)
         let inset: CGFloat = 8
@@ -507,31 +518,17 @@ struct SpeedTestView: View {
         area.addLine(to: CGPoint(x: inset + width, y: size.height - inset))
         area.closeSubpath()
         context.fill(area, with: .linearGradient(
-            Gradient(colors: [Palette.cyan.opacity(0.30), Palette.cyan.opacity(0.02)]),
+            Gradient(colors: [tint.opacity(0.30), tint.opacity(0.02)]),
             startPoint: CGPoint(x: 0, y: inset), endPoint: CGPoint(x: 0, y: size.height - inset)))
 
-        var segment = Path()
-        var previousStage: SpeedTestStage?
-        for index in points.indices {
-            let point = position(index)
-            if points[index].stage != previousStage {
-                if !segment.isEmpty {
-                    context.stroke(segment, with: .color(color(for: previousStage)), lineWidth: 1.8)
-                }
-                segment = Path()
-                segment.move(to: point)
-                previousStage = points[index].stage
-            } else {
-                segment.addLine(to: point)
-            }
-        }
-        if !segment.isEmpty {
-            context.stroke(segment, with: .color(color(for: previousStage)), lineWidth: 1.8)
-        }
-    }
+        var line = Path()
+        line.move(to: position(0))
+        for index in points.indices.dropFirst() { line.addLine(to: position(index)) }
+        context.stroke(line, with: .color(tint), lineWidth: 1.8)
 
-    private func color(for stage: SpeedTestStage?) -> Color {
-        stage == .upload ? Palette.violet : Palette.cyan
+        let last = position(points.count - 1)
+        context.fill(Path(ellipseIn: CGRect(x: last.x - 2.2, y: last.y - 2.2, width: 4.4, height: 4.4)),
+                     with: .color(tint))
     }
 
     // MARK: Options
