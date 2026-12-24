@@ -34,8 +34,34 @@ final class L10nTests: XCTestCase {
         }
     }
 
-    func testGermanAndFrenchTablesCoverTheSameKeys() {
-        XCTAssertEqual(Set(L10nTables.german.keys), Set(L10nTables.french.keys))
+    func testEveryLanguageCoversTheSameKeys() {
+        let base = Set(L10nTables.german.keys)
+        for language in AppLanguage.allCases where language != .english {
+            XCTAssertEqual(Set(L10n.table(language).keys), base, "\(language.rawValue) key set differs")
+        }
+        XCTAssertEqual(AppLanguage.allCases.count, 13)
+    }
+
+    /// The ten machine-generated languages must cover the whole Help too;
+    /// identical values are fine (CSV, Server, Options …).
+    func testAdditionalLanguagesCoverEveryHelpString() throws {
+        let docs = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/help.md")
+        let markdown = try String(contentsOf: docs, encoding: .utf8)
+        let lines = markdown.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("# ") && !$0.hasPrefix("Topics: ") }
+        for language in [AppLanguage.spanish, .italian, .portuguese, .dutch, .japanese,
+                         .chinese, .korean, .russian, .turkish, .polish] {
+            let table = L10n.table(language)
+            for line in lines {
+                let key = line.hasPrefix("## ") ? String(line.dropFirst(3))
+                    : line.hasPrefix("### ") ? String(line.dropFirst(4))
+                    : (line.hasPrefix("_") && line.hasSuffix("_")) ? String(line.dropFirst().dropLast())
+                    : line
+                XCTAssertNotNil(table[key], "\(language.rawValue) has no entry for: \(key.prefix(40))")
+            }
+        }
     }
 
     func testNoEmptyTranslationsAndEnglishIsIdentity() {
@@ -65,8 +91,13 @@ final class L10nTests: XCTestCase {
     func testLanguageMatchingUsesSystemPreferenceOrder() {
         XCTAssertEqual(AppLanguage.matching(preferred: ["de-DE", "en-US"]), .german)
         XCTAssertEqual(AppLanguage.matching(preferred: ["fr-CA"]), .french)
-        XCTAssertEqual(AppLanguage.matching(preferred: ["ja-JP", "en-GB"]), .english)
+        XCTAssertEqual(AppLanguage.matching(preferred: ["sv-SE", "en-GB"]), .english)
+        XCTAssertEqual(AppLanguage.matching(preferred: ["ja-JP", "en-GB"]), .japanese)
         XCTAssertEqual(AppLanguage.matching(preferred: []), .english)
-        XCTAssertEqual(AppLanguage.allCases.map(\.title), ["English", "Deutsch", "Français"])
+        XCTAssertEqual(AppLanguage.matching(preferred: ["ja-JP"]), .japanese)
+        XCTAssertEqual(AppLanguage.matching(preferred: ["zh-Hans-CN"]), .chinese)
+        XCTAssertEqual(AppLanguage.matching(preferred: ["pt-BR"]), .portuguese)
+        XCTAssertEqual(AppLanguage.matching(preferred: ["ru-RU"]), .russian)
+        XCTAssertEqual(AppLanguage.allCases.map(\.title).prefix(3), ["English", "Deutsch", "Français"])
     }
 }

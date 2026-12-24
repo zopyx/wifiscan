@@ -36,6 +36,13 @@ struct AirScanApp: App {
         .defaultSize(width: 1280, height: 840)
         .commands { AppCommands(model: model, help: help) }
 
+        MenuBarExtra(isInserted: Binding(get: { settings.showMenuBar },
+                                         set: { settings.showMenuBar = $0 })) {
+            MenuBarPanel(model: model)
+        } label: {
+            MenuBarLabel(monitor: MenuBarMonitor.shared)
+        }
+
         Window("Wifi AirScan Help", id: "help") {
             HelpView(router: help)
                 .environment(\.textScale, settings.textScale)
@@ -78,6 +85,21 @@ private enum SnapshotHook {
                 } else {
                     Snapshot.renderAll(into: dir, live: Snapshot.wantsLive)
                 }
+                exit(0)
+            }
+            if CommandLine.arguments.contains("--json") {
+                // Scripting / Shortcuts entry point: one scan, JSON on stdout.
+                let semaphore = DispatchSemaphore(value: 0)
+                Task.detached {
+                    do {
+                        let result = try await CoreWiFiScanner().scan()
+                        print(CLIReport.json(for: result))
+                    } catch {
+                        print("{\"error\": \"\(error.localizedDescription)\"}")
+                    }
+                    semaphore.signal()
+                }
+                _ = semaphore.wait(timeout: .now() + 60)
                 exit(0)
             }
             if CommandLine.arguments.contains("--self-test") {
@@ -206,6 +228,7 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("i", modifiers: .command)
             Button(t("Copy Network Table")) { model.copySummary() }
+            Button(t("Export Signal History…")) { model.exportHistory() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button(t("Speed Test")) { model.section = .speedTest }
                 .keyboardShortcut("t", modifiers: [.command, .shift])

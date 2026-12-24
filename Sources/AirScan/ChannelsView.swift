@@ -16,7 +16,7 @@ struct ChannelsView: View {
     var body: some View {
         VStack(spacing: 0) {
             ContentHeader(
-                title: "Channels",
+                title: t("Channels"),
                 subtitle: subtitle,
                 showsActions: false,
                 model: model
@@ -282,7 +282,7 @@ struct ChannelsView: View {
     /// The big number already says which channel, so the prose is the reason, not
     /// a repeat of the verdict — except when the answer is "stay where you are".
     private func recommendationSentence(_ advice: ChannelAdvice) -> String {
-        if advice.headline.hasPrefix("You are already") {
+        if advice.headline.hasPrefix(t("You are already")) {
             return advice.headline + " " + advice.detail
         }
         return advice.detail
@@ -302,11 +302,11 @@ struct ChannelsView: View {
                     .textCase(.uppercase)
                     .kerning(0.6)
 
-                factRow("Access points", "\(model.networks.filter { $0.band == band }.count)")
-                factRow("Strongest", strongest.map { "\($0.displayName) · \($0.rssi) dBm" } ?? "—")
-                factRow("Widest block", widest.map { "\($0.widthMHz) MHz on ch \($0.channel)" } ?? "—")
-                factRow("Open networks", open > 0 ? "\(open) — unencrypted" : "none")
-                factRow("Hidden", "\(model.networks.filter { $0.band == band && $0.isHidden }.count)")
+                factRow(t("Access points"), "\(model.networks.filter { $0.band == band }.count)")
+                factRow(t("Strongest"), strongest.map { "\($0.displayName) · \($0.rssi) dBm" } ?? "—")
+                factRow(t("Widest block"), widest.map { "\($0.widthMHz) MHz on ch \($0.channel)" } ?? "—")
+                factRow(t("Open networks"), open > 0 ? "\(open) — unencrypted" : "none")
+                factRow(t("Hidden"), "\(model.networks.filter { $0.band == band && $0.isHidden }.count)")
             }
         }
     }

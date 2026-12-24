@@ -32,6 +32,29 @@ final class AppSettings {
         }
     }
 
+    var showMenuBar: Bool {
+        didSet {
+            guard showMenuBar != oldValue else { return }
+            save()
+            MenuBarMonitor.shared.setEnabled(showMenuBar)
+        }
+    }
+
+    var alertsEnabled: Bool {
+        didSet {
+            guard alertsEnabled != oldValue else { return }
+            save()
+            if alertsEnabled { AlertCenter.requestPermission() }
+        }
+    }
+
+    var signalDisplay: SignalDisplay {
+        didSet {
+            guard signalDisplay != oldValue else { return }
+            save()
+        }
+    }
+
     var textScale: CGFloat { CGFloat(textSize.scale) }
 
     /// ⌘+ / ⌘− walk through the text sizes without opening Preferences.
@@ -45,6 +68,9 @@ final class AppSettings {
     private static let appearanceKey = "AirScan.appearance"
     private static let textSizeKey = "AirScan.textSize"
     private static let languageKey = "AirScan.language"
+    private static let menuBarKey = "AirScan.showMenuBar"
+    private static let alertsKey = "AirScan.alertsEnabled"
+    private static let signalDisplayKey = "AirScan.signalDisplay"
 
     init() {
         let defaults = UserDefaults.standard
@@ -54,6 +80,11 @@ final class AppSettings {
             .flatMap(TextSizeSetting.init(rawValue:)) ?? .default
         language = defaults.string(forKey: Self.languageKey)
             .flatMap(AppLanguage.init(rawValue:)) ?? AppLanguage.matching(preferred: Locale.preferredLanguages)
+        showMenuBar = defaults.object(forKey: Self.menuBarKey) as? Bool ?? true
+        alertsEnabled = defaults.bool(forKey: Self.alertsKey)
+        signalDisplay = defaults.string(forKey: Self.signalDisplayKey)
+            .flatMap(SignalDisplay.init(rawValue:)) ?? .dBm
+        MenuBarMonitor.shared.setEnabled(showMenuBar)
     }
 
     private func save() {
@@ -61,6 +92,9 @@ final class AppSettings {
         defaults.set(appearance.rawValue, forKey: Self.appearanceKey)
         defaults.set(textSize.rawValue, forKey: Self.textSizeKey)
         defaults.set(language.rawValue, forKey: Self.languageKey)
+        defaults.set(showMenuBar, forKey: Self.menuBarKey)
+        defaults.set(alertsEnabled, forKey: Self.alertsKey)
+        defaults.set(signalDisplay.rawValue, forKey: Self.signalDisplayKey)
     }
 
     /// One AppKit switch covers every window, the menu bar and the Settings panel —
@@ -83,6 +117,25 @@ final class AppSettings {
 @MainActor
 func t(_ english: String) -> String {
     L10n.text(english, AppSettings.shared.language)
+}
+
+/// RSSI formatted per the signal-display preference, without unit ("−52" or "82%").
+@MainActor
+func signalShort(_ rssi: Int) -> String {
+    switch AppSettings.shared.signalDisplay {
+    case .dBm: return rssi < 0 ? "−\(abs(rssi))" : "\(rssi)"
+    case .percent: return "\(SignalScale.quality(for: rssi))%"
+    }
+}
+
+@MainActor
+func signalUnit(_ rssi: Int) -> String {
+    AppSettings.shared.signalDisplay == .dBm ? "dBm" : "%"
+}
+
+@MainActor
+func signalText(_ rssi: Int) -> String {
+    AppSettings.shared.signalDisplay == .dBm ? "\(rssi) dBm" : "\(SignalScale.quality(for: rssi)) %"
 }
 
 /// The Preferences window, reachable with ⌘, like every other macOS app.
@@ -131,7 +184,8 @@ struct PreferencesView: View {
                 }
 
                 section(t("Language")) {
-                    HStack(spacing: 8) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 4),
+                              alignment: .leading, spacing: 6) {
                         ForEach(AppLanguage.allCases) { choice in
                             choiceChip(choice.title, selected: settings.language == choice, icon: nil) {
                                 settings.language = choice
@@ -140,11 +194,50 @@ struct PreferencesView: View {
                     }
                 }
 
+                section(t("Signal display")) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 8) {
+                            ForEach(SignalDisplay.allCases) { choice in
+                                choiceChip(choice.title, selected: settings.signalDisplay == choice, icon: nil) {
+                                    settings.signalDisplay = choice
+                                }
+                            }
+                        }
+                        Text(t("Show signal strength in dBm or as a percentage."))
+                            .scalableFont(10.5, .medium)
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                }
+
+                section(t("Menu bar")) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 8) {
+                            choiceChip(t("On"), selected: settings.showMenuBar, icon: nil) { settings.showMenuBar = true }
+                            choiceChip(t("Off"), selected: !settings.showMenuBar, icon: nil) { settings.showMenuBar = false }
+                        }
+                        Text(t("Live signal, channel and band of the connected access point in the menu bar."))
+                            .scalableFont(10.5, .medium)
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                }
+
+                section(t("Alerts")) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack(spacing: 8) {
+                            choiceChip(t("On"), selected: settings.alertsEnabled, icon: nil) { settings.alertsEnabled = true }
+                            choiceChip(t("Off"), selected: !settings.alertsEnabled, icon: nil) { settings.alertsEnabled = false }
+                        }
+                        Text(t("Notify when your access point changes channel or a strong neighbour lands on your channel."))
+                            .scalableFont(10.5, .medium)
+                            .foregroundStyle(Palette.textTertiary)
+                    }
+                }
+
                 Spacer(minLength: 0)
             }
             .padding(22)
         }
-        .frame(width: 470, height: 372)
+        .frame(width: 520, height: 660)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

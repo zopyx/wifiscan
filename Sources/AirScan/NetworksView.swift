@@ -15,7 +15,7 @@ struct NetworksView: View {
     }
 
     /// Several access points can broadcast no SSID at all; they are distinct APs,
-    /// so number them instead of rendering four identical "Hidden network" rows.
+    /// so number them instead of rendering four identical t("Hidden network") rows.
     private var unnamedOrdinals: [String: Int] {
         var result: [String: Int] = [:]
         var index = 0
@@ -29,7 +29,7 @@ struct NetworksView: View {
     var body: some View {
         VStack(spacing: 0) {
             ContentHeader(
-                title: "Networks",
+                title: t("Networks"),
                 subtitle: model.subtitle,
                 showsActions: true,
                 model: model
@@ -99,17 +99,17 @@ struct NetworksView: View {
                         )
                         .onTapGesture { model.select(network) }
                         .contextMenu {
-                            Button("Copy network name") {
+                            Button(t("Copy network name")) {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(network.displayName, forType: .string)
                             }
                             if let bssid = network.bssid {
-                                Button("Copy BSSID") {
+                                Button(t("Copy BSSID")) {
                                     NSPasteboard.general.clearContents()
                                     NSPasteboard.general.setString(bssid, forType: .string)
                                 }
                             }
-                            Button("Filter by this name") {
+                            Button(t("Filter by this name")) {
                                 model.setQuery(network.ssid)
                             }
                             Button("Show only \(network.band.title)") {
@@ -149,7 +149,7 @@ struct NetworksView: View {
                 .foregroundStyle(Palette.textTertiary)
             Text("·")
                 .foregroundStyle(Palette.textTertiary.opacity(0.5))
-            Text(model.location == .granted ? "Names: visible" : (model.location == .unknown ? "Names: —" : "Names: hidden"))
+            Text(model.location == .granted ? t("Names: visible") : (model.location == .unknown ? t("Names: —") : t("Names: hidden")))
                 .scalableFont(10.5, .medium)
                 .foregroundStyle(model.location == .granted ? Palette.textTertiary : Palette.amber.opacity(0.8))
             Spacer(minLength: 0)
@@ -174,7 +174,7 @@ struct NetworksView: View {
 
 // MARK: - Inline channel panel
 
-/// Optional half of the "Networks" page: the channel analysis for one band,
+/// Optional half of the t("Networks") page: the channel analysis for one band,
 /// without leaving the list. Toggled from the filter bar or `⇧⌘K`.
 struct ChannelPanel: View {
     var model: AppModel
@@ -228,7 +228,7 @@ struct ChannelPanel: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Hide the channel panel")
+                .help(t("Hide the channel panel"))
             }
 
             if bars.isEmpty {
@@ -293,7 +293,7 @@ struct SearchField: View {
     var width: CGFloat = 200
     @Environment(\.snapshotMode) private var snapshot
     @FocusState private var focused: Bool
-    var placeholder = "Name, BSSID, vendor…"
+    var placeholder = t("Name, BSSID, vendor…")
 
     var body: some View {
         HStack(spacing: 6) {
@@ -371,7 +371,7 @@ struct RefreshButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Palette.text)
-        .help("Rescan (⌘R)")
+        .help(t("Rescan (⌘R)"))
         .disabled(model.isScanning)
     }
 }
@@ -387,7 +387,7 @@ struct AutoRefreshMenu: View {
             HStack(spacing: 4) {
                 Image(systemName: "timer")
                     .scalableFont(10.5, .semibold)
-                Text(model.autoRefresh == .off ? "Auto" : model.autoRefresh.shortTitle)
+                Text(model.autoRefresh == .off ? t("Auto") : model.autoRefresh.shortTitle)
                     .scalableFont(10.5, .semibold)
             }
             .foregroundStyle(model.autoRefresh == .off ? Palette.textSecondary : Palette.mint)
@@ -457,7 +457,7 @@ struct ExportButton: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(Palette.text)
-        .help("Export visible networks as CSV (⌘E)")
+        .help(t("Export visible networks as CSV (⌘E)"))
     }
 }
 
@@ -469,7 +469,7 @@ struct FilterBar: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                FilterChip(title: "All", isOn: model.filter.bands.isEmpty, tint: Palette.text) {
+                FilterChip(title: t("All"), isOn: model.filter.bands.isEmpty, tint: Palette.text) {
                     model.filter.bands = []
                 }
                 ForEach([WiFiBand.band24, .band5, .band6], id: \.self) { band in
@@ -486,14 +486,14 @@ struct FilterBar: View {
                 Divider().frame(height: 16).overlay(Palette.hairline)
 
                 FilterChip(
-                    title: "Channels",
+                    title: t("Channels"),
                     isOn: model.showChannelsPanel,
                     tint: Palette.cyan,
                     systemImage: "chart.bar.xaxis"
                 ) {
                     model.setShowChannelsPanel(!model.showChannelsPanel)
                 }
-                .help("Show the channel analysis on this page too")
+                .help(t("Show the channel analysis on this page too"))
 
                 if model.hiddenCount > 0 || model.filter.showHidden {
                     FilterChip(
@@ -504,14 +504,14 @@ struct FilterBar: View {
                     ) {
                         model.setShowHidden(!model.filter.showHidden)
                     }
-                    .help("Access points that broadcast no SSID are hidden by default")
+                    .help(t("Access points that broadcast no SSID are hidden by default"))
                 }
 
                 Button {
                     withAnimation(.easeOut(duration: 0.15)) { model.advancedFiltersExpanded.toggle() }
                 } label: {
                     FilterChip(
-                        title: "Filters",
+                        title: t("Filters"),
                         isOn: model.advancedFiltersExpanded || model.filter.activeCount > 0,
                         tint: Palette.indigo,
                         systemImage: "slider.horizontal.3"
@@ -543,7 +543,7 @@ struct FilterBar: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Toggle inspector (⌘I)")
+                .help(t("Toggle inspector (⌘I)"))
             }
 
             if model.advancedFiltersExpanded {
@@ -557,7 +557,7 @@ struct FilterBar: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        sectionLabel("Signal floor")
+                        sectionLabel(t("Signal floor"))
                         Text("\(model.filter.minRSSI) dBm")
                             .scalableFont(9.5, .semibold, design: .monospaced)
                             .foregroundStyle(Palette.textSecondary)
@@ -573,7 +573,7 @@ struct FilterBar: View {
                 Divider().frame(height: 34).overlay(Palette.hairline)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    sectionLabel("Security")
+                    sectionLabel(t("Security"))
                     HStack(spacing: 5) {
                         ForEach([WiFiSecurity.Group.wpa3, .wpa2, .wpa, .enterprise, .open], id: \.self) { group in
                             FilterChip(
@@ -589,10 +589,10 @@ struct FilterBar: View {
 
                 Spacer(minLength: 0)
 
-                ToggleChip(title: "Secure only", isOn: model.filter.secureOnly) {
+                ToggleChip(title: t("Secure only"), isOn: model.filter.secureOnly) {
                     model.setSecureOnly(!model.filter.secureOnly)
                 }
-                ToggleChip(title: "Show hidden", isOn: model.filter.showHidden) {
+                ToggleChip(title: t("Show hidden"), isOn: model.filter.showHidden) {
                     model.setShowHidden(!model.filter.showHidden)
                 }
             }
@@ -607,7 +607,7 @@ struct FilterBar: View {
                 Divider().frame(height: 34).overlay(Palette.hairline)
 
                 VStack(alignment: .leading, spacing: 5) {
-                    sectionLabel("Channel")
+                    sectionLabel(t("Channel"))
                     ChannelField(text: Binding(
                         get: { model.filter.channelQuery },
                         set: { model.setChannelQuery($0) }
@@ -668,7 +668,7 @@ struct FrequencyRangeControl: View {
                             .foregroundStyle(Palette.textTertiary)
                     }
                     .buttonStyle(.plain)
-                    .help("Clear the frequency window")
+                    .help(t("Clear the frequency window"))
                 }
             }
 
@@ -934,15 +934,15 @@ struct ColumnHeaderRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            sortLabel("Signal", .signal)
+            sortLabel(t("Signal"), .signal)
                 .frame(width: Metrics.columnSignal, alignment: .leading)
-            sortLabel("Network", .name)
+            sortLabel(t("Network"), .name)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            sortLabel("Band", .band)
+            sortLabel(t("Band"), .band)
                 .frame(width: Metrics.columnBand, alignment: .leading)
-            sortLabel("Channel", .channel)
+            sortLabel(t("Channel"), .channel)
                 .frame(width: Metrics.columnChannel, alignment: .leading)
-            sortLabel("Security", .security)
+            sortLabel(t("Security"), .security)
                 .frame(width: Metrics.columnSecurity, alignment: .leading)
             Text("Quality")
                 .font(.columnHeader)
@@ -988,7 +988,7 @@ struct NetworkRow: View {
             // Signal
             HStack(spacing: 7) {
                 SignalBars(rssi: network.rssi, height: 15)
-                Text("\(network.rssi)")
+                Text(signalShort(network.rssi))
                     .scalableFont(12, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.signalColor(network.rssi))
             }
@@ -1023,7 +1023,7 @@ struct NetworkRow: View {
                         }
                     }
                     HStack(spacing: 5) {
-                        Text(network.vendor ?? network.bssid ?? (network.nameUnavailable ? "name withheld by macOS" : "Unknown vendor"))
+                        Text(network.vendor ?? network.bssid ?? (network.nameUnavailable ? "name withheld by macOS" : t("Unknown vendor")))
                             .font(.rowSubtitle)
                             .foregroundStyle(network.nameUnavailable ? Palette.amber.opacity(0.85) : Palette.textTertiary)
                         if !network.isHidden {
@@ -1124,9 +1124,9 @@ struct PermissionBanner: View {
                     .foregroundStyle(Palette.textSecondary)
             }
             Spacer(minLength: 0)
-            Button("Open Settings") { openLocationSettings() }
+            Button(t("Open Settings")) { openLocationSettings() }
                 .buttonStyle(GhostButtonStyle(tint: Palette.amber, horizontal: 9, vertical: 4))
-            Button("Request") { model.requestLocationAccess() }
+            Button(t("Request")) { model.requestLocationAccess() }
                 .buttonStyle(AccentButtonStyle(compact: true))
         }
         .padding(.horizontal, 12)
@@ -1160,7 +1160,7 @@ struct DemoBanner: View {
                 .scalableFont(11, .medium)
                 .foregroundStyle(Palette.textSecondary)
             Spacer(minLength: 0)
-            Button("Exit demo") { model.disableDemoMode() }
+            Button(t("Exit demo")) { model.disableDemoMode() }
                 .buttonStyle(GhostButtonStyle(tint: Palette.violet, horizontal: 9, vertical: 3))
         }
         .padding(.horizontal, 12)
@@ -1221,17 +1221,17 @@ struct EmptyStateView: View {
 
             HStack(spacing: 8) {
                 if case .failed = model.state {
-                    Button("Try again") { Task { await model.scan() } }
+                    Button(t("Try again")) { Task { await model.scan() } }
                         .buttonStyle(AccentButtonStyle(compact: true))
                 } else if model.filter.isActive {
-                    Button("Reset filters") { model.resetFilter() }
+                    Button(t("Reset filters")) { model.resetFilter() }
                         .buttonStyle(AccentButtonStyle(compact: true))
                 } else {
-                    Button("Scan now") { Task { await model.scan() } }
+                    Button(t("Scan now")) { Task { await model.scan() } }
                         .buttonStyle(AccentButtonStyle(compact: true))
                 }
                 if model.demoMode {
-                    Button("Exit demo") { model.disableDemoMode() }
+                    Button(t("Exit demo")) { model.disableDemoMode() }
                         .buttonStyle(GhostButtonStyle())
                 }
             }
@@ -1247,14 +1247,14 @@ struct EmptyStateView: View {
 
     private var title: String {
         if case .failed(let message) = model.state { return message }
-        if model.filter.isActive { return "No networks match these filters" }
-        if model.namesRedacted { return "Networks found, names withheld" }
-        return "No networks in range"
+        if model.filter.isActive { return t("No networks match these filters") }
+        if model.namesRedacted { return t("Networks found, names withheld") }
+        return t("No networks in range")
     }
 
     private var message: String {
         if case .failed = model.state {
-            return "Check that Wi-Fi is turned on, then scan again."
+            return t("Check that Wi-Fi is turned on, then scan again.")
         }
         if model.filter.isActive {
             return "Loosen the name, band, channel or signal floor to see more access points."

@@ -84,7 +84,7 @@ struct InspectorView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Hide inspector (⌘I)")
+            .help(t("Hide inspector (⌘I)"))
         }
         .padding(.horizontal, 13)
         .padding(.top, 12)
@@ -152,7 +152,7 @@ struct InspectorView: View {
             }
 
             HStack(spacing: 5) {
-                Text(network.vendor ?? (network.nameUnavailable ? "Name withheld by macOS" : "Unknown vendor"))
+                Text(network.vendor ?? (network.nameUnavailable ? t("Name withheld by macOS") : t("Unknown vendor")))
                     .lineLimit(1)
                 if !network.phy.isEmpty {
                     Text("·")
@@ -175,11 +175,11 @@ struct InspectorView: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(rssiText(network.rssi))
+                            Text(signalShort(network.rssi))
                                 .scalableFont(34, .bold, design: .rounded)
                                 .monospacedDigit()
                                 .foregroundStyle(tint)
-                            Text("dBm")
+                            Text(signalUnit(network.rssi))
                                 .scalableFont(11, .semibold)
                                 .foregroundStyle(Palette.textSecondary)
                         }
@@ -213,7 +213,7 @@ struct InspectorView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "waveform.path.ecg")
                         .scalableFont(8.5, .semibold)
-                    Text(network.snr.map { "\($0) dB SNR" } ?? "SNR unavailable")
+                    Text(network.snr.map { "\($0) dB SNR" } ?? t("SNR unavailable"))
                     Spacer(minLength: 0)
                     if network.noise < 0 {
                         Text("noise \(network.noise) dBm")
@@ -280,11 +280,11 @@ struct InspectorView: View {
 
     private func historyStats(_ record: NetworkRecord) -> some View {
         HStack(spacing: 0) {
-            statCell("Avg", rssiValue(record.averageRSSI), tint: Palette.signalColor(record.averageRSSI))
+            statCell(t("Avg"), rssiValue(record.averageRSSI), tint: Palette.signalColor(record.averageRSSI))
             statDivider
-            statCell("Low", rssiValue(record.minRSSI), tint: Palette.textSecondary)
+            statCell(t("Low"), rssiValue(record.minRSSI), tint: Palette.textSecondary)
             statDivider
-            statCell("High", rssiValue(record.maxRSSI), tint: Palette.textSecondary)
+            statCell(t("High"), rssiValue(record.maxRSSI), tint: Palette.textSecondary)
         }
         .padding(.top, 3)
     }
@@ -332,18 +332,18 @@ struct InspectorView: View {
     private func detailsCard(_ network: WiFiNetwork) -> some View {
         let record = model.history.record(for: network.id)
         let rows: [(String, String, Text.TruncationMode)] = [
-            ("Channel", channelText(network), .tail),
-            ("Frequency", network.band != .unknown && network.channel > 0 ? network.frequencyLabel : "—", .tail),
-            ("Width", network.widthMHz > 0 ? network.widthLabel : "—", .tail),
-            ("Security", network.security.label, .tail),
-            ("PHY", network.phy.isEmpty ? "—" : "802.11\(network.phy)", .tail),
-            ("BSSID", network.bssid ?? "—", .middle),
-            ("Vendor", network.vendor ?? "Unknown vendor", .tail),
-            ("Beacon", network.beaconInterval > 0 ? "\(network.beaconInterval) ms" : "—", .tail),
-            ("Country", network.countryCode ?? "—", .tail),
-            ("First seen", record.map { relativeTime($0.firstSeen) } ?? "—", .tail),
-            ("Last seen", record.map { relativeTime($0.lastSeen) } ?? "—", .tail),
-            ("Scans", record.map { "\($0.scans)" } ?? "—", .tail),
+            (t("Channel"), channelText(network), .tail),
+            (t("Frequency"), network.band != .unknown && network.channel > 0 ? network.frequencyLabel : "—", .tail),
+            (t("Width"), network.widthMHz > 0 ? network.widthLabel : "—", .tail),
+            (t("Security"), network.security.label, .tail),
+            (t("PHY"), network.phy.isEmpty ? "—" : "802.11\(network.phy)", .tail),
+            (t("BSSID"), network.bssid ?? "—", .middle),
+            (t("Vendor"), network.vendor ?? t("Unknown vendor"), .tail),
+            (t("Beacon"), network.beaconInterval > 0 ? "\(network.beaconInterval) ms" : "—", .tail),
+            (t("Country"), network.countryCode ?? "—", .tail),
+            (t("First seen"), record.map { relativeTime($0.firstSeen) } ?? "—", .tail),
+            (t("Last seen"), record.map { relativeTime($0.lastSeen) } ?? "—", .tail),
+            (t("Scans"), record.map { "\($0.scans)" } ?? "—", .tail),
         ]
 
         return GlassCard(padding: 12) {
@@ -374,7 +374,7 @@ struct InspectorView: View {
             Hairline()
             HStack(spacing: 8) {
                 Button {
-                    copy(network.displayName, toast: "Copied name to the clipboard")
+                    copy(network.displayName, toast: t("Copied name to the clipboard"))
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "doc.on.doc")
@@ -387,7 +387,7 @@ struct InspectorView: View {
 
                 Button {
                     guard let bssid = network.bssid else { return }
-                    copy(bssid, toast: "Copied BSSID to the clipboard")
+                    copy(bssid, toast: t("Copied BSSID to the clipboard"))
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "number")

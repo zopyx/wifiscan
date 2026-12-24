@@ -4,7 +4,7 @@ import AirScanCore
 import CoreWLAN
 
 /// The About panel. Rendered standalone at `panelSize` by the snapshot tool, and
-/// hosted in `Window("About AirScan", id: "about")` with `.contentSize`
+/// hosted in `Window(t("About AirScan"), id: "about")` with `.contentSize`
 /// resizability, so the frame is explicit and the background is opaque.
 struct AboutView: View {
     /// One definition for the view and the snapshot harness: the footer buttons
@@ -144,23 +144,23 @@ struct AboutView: View {
     private var stats: some View {
         HStack(spacing: 10) {
             StatTile(
-                title: "Platform",
+                title: t("Platform"),
                 value: platform.version,
                 detail: platform.build.isEmpty ? nil : "Build \(platform.build)",
                 systemImage: "desktopcomputer",
                 tint: Palette.indigo
             )
             StatTile(
-                title: "Wi-Fi interface",
+                title: t("Wi-Fi interface"),
                 value: interfaceName,
                 detail: interfaceDetail,
                 systemImage: "wifi",
                 tint: Palette.cyan
             )
             StatTile(
-                title: "Scan engine",
-                value: "CoreWLAN",
-                detail: "Native API",
+                title: t("Scan engine"),
+                value: t("CoreWLAN"),
+                detail: t("Native API"),
                 systemImage: "dot.radiowaves.left.and.right",
                 tint: Palette.mint
             )
@@ -184,9 +184,9 @@ struct AboutView: View {
     }
 
     private var interfaceDetail: String {
-        guard let iface = CWWiFiClient.shared().interface() else { return "Unavailable" }
-        if let ssid = iface.ssid(), !ssid.isEmpty { return "Associated" }
-        return iface.powerOn() ? "Active" : "Off"
+        guard let iface = CWWiFiClient.shared().interface() else { return t("Unavailable") }
+        if let ssid = iface.ssid(), !ssid.isEmpty { return t("Associated") }
+        return iface.powerOn() ? t("Active") : t("Off")
     }
 
     // MARK: - What it does
@@ -204,20 +204,20 @@ struct AboutView: View {
                 featureRow(
                     icon: "dot.radiowaves.left.and.right",
                     tint: Palette.cyan,
-                    lead: "Live scan",
+                    lead: t("Live scan"),
                     text: "Every access point in range — SSID, BSSID, channel, width, security, PHY and signal."
                 )
                 featureRow(
                     icon: "line.3.horizontal.decrease.circle",
                     tint: Palette.violet,
-                    lead: "Focus",
+                    lead: t("Focus"),
                     text: "Filter by name, frequency window, band, security, signal floor or channel."
                 )
                 featureRow(
                     icon: "chart.bar.xaxis",
                     tint: Palette.mint,
-                    lead: "Congestion",
-                    text: "Channel overcrowding per band, with a recommended channel."
+                    lead: t("Congestion"),
+                    text: t("Channel overcrowding per band, with a recommended channel.")
                 )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -317,11 +317,11 @@ struct AboutView: View {
                 HStack(spacing: 6) {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
                         .scalableFont(10.5, .bold)
-                    Text(copied ? "Copied" : "Copy diagnostics")
+                    Text(copied ? t("Copied") : t("Copy diagnostics"))
                 }
             }
             .buttonStyle(GhostButtonStyle(tint: copied ? Palette.mint : Palette.textSecondary))
-            .accessibilityLabel("Copy diagnostics")
+            .accessibilityLabel(t("Copy diagnostics"))
 
             Spacer(minLength: 0)
 
