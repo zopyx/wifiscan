@@ -56,11 +56,8 @@ enum Snapshot {
             render(RootView(model: speed), name: "airscan-store-4-speedtest-\(tag).png",
                    size: size, to: dir)
 
-            let inspector = demoModel()
-            inspector.appStorePresentation = true
-            render(InspectorView(model: inspector), name: "airscan-store-5-inspector-\(tag).png",
-                   size: CGSize(width: Metrics.inspectorWidth, height: 900), to: dir,
-                   background: Palette.ink)
+            // (no separate inspector shot: its width is not a valid store size;
+            // the inspector is visible in the networks shot)
 
             let light = demoModel()
             light.appStorePresentation = true
