@@ -192,7 +192,7 @@ struct NetworksView: View {
             HStack(spacing: 6) {
                 Image(systemName: "chevron.down")
                     .scalableFont(8.5, .bold)
-                Text("\(clippedRowCount) more network\(clippedRowCount == 1 ? "" : "s") below")
+                Text("\(clippedRowCount) \(clippedRowCount == 1 ? t("more network") : t("more networks")) \(t("below"))")
                     .scalableFont(10.5, .medium)
             }
             .foregroundStyle(Palette.textTertiary)
@@ -509,8 +509,14 @@ struct AutoRefreshMenu: View {
                     .scalableFont(10, .semibold)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 8)
+                    .padding(.bottom, 2)
+                Text(t("Auto refresh waits for the running scan before the next one."))
+                    .scalableFont(9.5, .medium)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
                     .padding(.bottom, 4)
-                ForEach(AutoRefresh.allCases) { interval in
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(AutoRefresh.allCases.filter { $0 != .two }) { interval in
                     Button {
                         model.setAutoRefresh(interval)
                         open = false
@@ -1274,6 +1280,7 @@ struct ColumnHeaderRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortLabel(t("Signal"), .signal)
                 .frame(width: Metrics.columnSignal * scale, alignment: .leading)
+                .help(t("RSSI is the received signal in dBm: −50 strong, −80 marginal."))
             sortLabel(t("Band"), .band)
                 .frame(width: Metrics.columnBand * scale, alignment: .leading)
             sortLabel(t("Channel"), .channel)
@@ -1334,7 +1341,7 @@ struct NetworkRow: View {
                             .foregroundStyle(network.isHidden ? Palette.textSecondary : Palette.text)
                             .lineLimit(1)
                         if network.isHidden && !network.nameUnavailable {
-                            Text(unnamedOrdinal.map { "hidden #\($0)" } ?? "hidden")
+                            Text(t(unnamedOrdinal.map { "hidden #\($0)" } ?? "hidden"))
                                 .scalableFont(8.5, .bold)
                                 .foregroundStyle(Palette.amber)
                                 .padding(.horizontal, 4)

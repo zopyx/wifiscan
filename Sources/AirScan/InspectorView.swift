@@ -505,11 +505,11 @@ struct InspectorView: View {
     private func relativeTime(_ date: Date, now: Date = Date()) -> String {
         let seconds = max(0, Int(now.timeIntervalSince(date)))
         switch seconds {
-        case ..<5: return "just now"
-        case ..<60: return "\(seconds)s ago"
-        case ..<3_600: return "\(seconds / 60) min ago"
-        case ..<86_400: return "\(seconds / 3_600) h ago"
-        default: return "\(seconds / 86_400) d ago"
+        case ..<5: return t("just now")
+        case ..<60: return String(format: t("%@ ago"), "\(seconds) s")
+        case ..<3_600: return String(format: t("%@ ago"), "\(seconds / 60) \(t("min"))")
+        case ..<86_400: return String(format: t("%@ ago"), "\(seconds / 3_600) \(t("h"))")
+        default: return String(format: t("%@ ago"), "\(seconds / 86_400) \(t("d"))")
         }
     }
 }

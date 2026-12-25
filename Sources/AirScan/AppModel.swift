@@ -300,6 +300,13 @@ final class AppModel {
             return "Refresh failed (\(message)) · showing scan from \(stamp)"
         }
         if isScanning && networks.isEmpty { return "Scanning for access points…" }
+        if isScanning && !networks.isEmpty {
+            let stamp = lastScan.map { Self.clockFormatter.string(from: $0) } ?? "—"
+            return "Scanning · showing results from \(stamp)"
+        }
+        if !interface.powerOn && networks.isEmpty && state != .scanning {
+            return "Wi-Fi is off — turn it on in the menu bar, then rescan"
+        }
         let shown = visibleNetworks.count
         if isNarrowed {
             return "\(shown) of \(networks.count) shown · filtered"
@@ -538,6 +545,7 @@ final class AppModel {
             panel.nameFieldStringValue = "AirScan-redacted.csv"
             panel.allowedContentTypes = [.commaSeparatedText]
             panel.title = "Export networks as CSV (redacted)"
+            panel.message = "\(rows.count) visible networks — names and BSSIDs will be replaced"
             guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
             target = chosen
         }
@@ -623,6 +631,7 @@ final class AppModel {
             panel.nameFieldStringValue = CSVExporter.defaultFilename()
             panel.allowedContentTypes = [.commaSeparatedText]
             panel.title = "Export networks as CSV"
+            panel.message = "\(rows.count) visible networks (filters applied)"
             guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
             target = chosen
         }
@@ -648,6 +657,7 @@ final class AppModel {
             panel.nameFieldStringValue = "AirScan-history.csv"
             panel.allowedContentTypes = [.commaSeparatedText]
             panel.title = t("Export Signal History…")
+            panel.message = "\(history.records.count) recorded networks — full signal history"
             guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
             target = chosen
         }
@@ -667,6 +677,19 @@ final class AppModel {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(csv, forType: .string)
         showToast("Copied \(rows.count) networks to the clipboard")
+    }
+
+    /// Removes the stored signal history after an explicit confirmation.
+    func clearHistory() {
+        let alert = NSAlert()
+        alert.messageText = "Clear signal history?"
+        alert.informativeText = "This removes the recorded signal samples for every network. Scan results in the current list stay."
+        alert.addButton(withTitle: "Clear")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        history = SignalHistory()
+        history.save()
+        showToast("Signal history cleared")
     }
 
     func showToast(_ message: String) {
@@ -696,7 +719,10 @@ final class AppModel {
         filter.showHidden = prefs.showHidden
         filter.sortKey = SortKey(rawValue: prefs.sortKey) ?? .signal
         filter.sortAscending = prefs.sortAscending
-        autoRefresh = AutoRefresh(rawValue: prefs.autoRefreshSeconds) ?? .off
+        // A full sweep takes several seconds: the old 2 s option promised a cadence
+        // the radio cannot deliver, so it migrates to 5 s.
+        let stored = AutoRefresh(rawValue: prefs.autoRefreshSeconds) ?? .off
+        autoRefresh = stored == .two ? .five : stored
         inspectorVisible = prefs.inspectorVisible
         showChannelsPanel = prefs.showChannelsPanel
     }

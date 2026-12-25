@@ -235,6 +235,7 @@ struct AppCommands: Commands {
             .keyboardShortcut("i", modifiers: .command)
             Button(t("Copy Network Table")) { model.copySummary() }
             Button(t("Export Signal History…")) { model.exportHistory() }
+            Button(t("Clear Signal History…")) { model.clearHistory() }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             Button(t("Speed Test")) { model.section = .speedTest }
                 .keyboardShortcut("t", modifiers: [.command, .shift])

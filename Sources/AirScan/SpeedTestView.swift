@@ -362,6 +362,7 @@ struct SpeedTestView: View {
                      detail: latencyDetail, tint: Palette.mint)
                 stat(t("Under load"), value: loadedLatencyValue, unit: "ms",
                      detail: loadedDetail, tint: Palette.amber)
+                    .help(t("Round-trip time while the line is saturated; the rise over idle latency is bufferbloat."))
             }
             actionButton
             if let failure {

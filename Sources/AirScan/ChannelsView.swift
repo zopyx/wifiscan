@@ -262,7 +262,8 @@ struct ChannelsView: View {
                                     .fill(Palette.surfaceStrong)
                             )
                         if advice.needsDFS {
-                            Text("DFS")
+                            Text(t("DFS"))
+                                .help(t("DFS channels share spectrum with radar and may force your access point to switch at any time."))
                                 .scalableFont(9.5, .semibold, design: .monospaced)
                                 .foregroundStyle(Palette.amber)
                                 .padding(.horizontal, 6)
