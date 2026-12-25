@@ -5,6 +5,8 @@ struct SidebarView: View {
     var model: AppModel
     var onAbout: () -> Void
 
+    @Environment(\.textScale) private var textScale
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             brand
@@ -41,7 +43,7 @@ struct SidebarView: View {
                 .padding(.horizontal, 10)
                 .padding(.bottom, 12)
         }
-        .frame(width: Metrics.sidebarWidth)
+        .frame(width: Metrics.sidebarWidth * max(1, textScale))
         .background(
             ZStack {
                 Rectangle().fill(Palette.ink.opacity(0.55))

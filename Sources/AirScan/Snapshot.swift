@@ -69,7 +69,7 @@ enum Snapshot {
     }
 
     static func renderAll(into dir: URL, live: Bool) {
-        let windowSize = CGSize(width: 1280, height: 840)
+        let windowSize = CGSize(width: 1440, height: 900)
 
         // 1 — networks, inspector open, first row selected
         let main = demoModel()
@@ -217,6 +217,14 @@ enum Snapshot {
         let light = demoModel()
         render(RootView(model: light), name: "15-networks-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
+
+        // 21 — the networks page at the largest text size (1.5x): chrome, columns
+        // and rows scale with it, nothing clips at the derived window minimum
+        let savedTextSize = AppSettings.shared.textSize
+        AppSettings.shared.textSize = .largest
+        render(RootView(model: demoModel()), name: "21-networks-largest.png",
+               size: CGSize(width: 1880, height: 1160), to: dir)
+        AppSettings.shared.textSize = savedTextSize
 
         // 16/17 — interface language proof: German and French, plus the German help
         let savedLanguage = AppSettings.shared.language

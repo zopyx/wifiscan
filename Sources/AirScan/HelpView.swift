@@ -15,6 +15,7 @@ final class HelpRouter {
 }
 
 struct HelpView: View {
+    @Environment(\.textScale) private var textScale
     var router: HelpRouter
     @Environment(\.snapshotMode) private var snapshot
 
@@ -90,7 +91,7 @@ struct HelpView: View {
                         placeholder: t("Search help…"))
         }
         .padding(.horizontal, 16)
-        .frame(height: 46)
+        .frame(minHeight: 46 * max(1, textScale))
     }
 
     // MARK: - Sidebar
@@ -113,7 +114,7 @@ struct HelpView: View {
             .padding(.vertical, 8)
             .padding(.horizontal, 6)
         }
-        .frame(width: 246)
+        .frame(width: 246 * max(1, textScale))
         .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.inkDeep.opacity(0.55))
     }

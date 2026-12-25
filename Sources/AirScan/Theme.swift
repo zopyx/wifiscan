@@ -113,6 +113,13 @@ enum Metrics {
     static let columnChannel: CGFloat = 88
     static let columnSecurity: CGFloat = 140
     static let columnQuality: CGFloat = 74
+
+    /// Smallest window that still shows sidebar, every list column with room for
+    /// the network name, and the inspector — all at the given text scale.
+    static func minimumWindowWidth(scale: CGFloat) -> CGFloat {
+        let columns = columnSignal + columnBand + columnChannel + columnSecurity + columnQuality
+        return (sidebarWidth + inspectorWidth + columns + 260) * max(1, scale)
+    }
 }
 
 // MARK: - Typography

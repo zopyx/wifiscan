@@ -25,12 +25,16 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .frame(minWidth: 1020, minHeight: 640)
+        .frame(minWidth: Metrics.minimumWindowWidth(scale: chromeScale),
+               minHeight: 640 * min(chromeScale, 1.2))
         .environment(\.textScale, settings.textScale)
         .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in
             openAbout()
         }
     }
+
+    /// Chrome widths follow the text size, so the window minimum must too.
+    private var chromeScale: CGFloat { max(1, settings.textScale) }
 
     private var content: some View {
         HStack(spacing: 0) {
@@ -53,7 +57,7 @@ struct RootView: View {
             if model.section == .networks && model.inspectorVisible {
                 Hairline(vertical: true)
                 InspectorView(model: model)
-                    .frame(width: Metrics.inspectorWidth)
+                    .frame(width: Metrics.inspectorWidth * chromeScale)
             }
         }
     }

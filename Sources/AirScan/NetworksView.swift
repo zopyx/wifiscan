@@ -931,25 +931,28 @@ struct ActiveFilterSummary: View {
 
 struct ColumnHeaderRow: View {
     var model: AppModel
+    @Environment(\.textScale) private var textScale
+
+    private var scale: CGFloat { max(1, textScale) }
 
     var body: some View {
         HStack(spacing: 0) {
             sortLabel(t("Signal"), .signal)
-                .frame(width: Metrics.columnSignal, alignment: .leading)
+                .frame(width: Metrics.columnSignal * scale, alignment: .leading)
             sortLabel(t("Network"), .name)
                 .frame(maxWidth: .infinity, alignment: .leading)
             sortLabel(t("Band"), .band)
-                .frame(width: Metrics.columnBand, alignment: .leading)
+                .frame(width: Metrics.columnBand * scale, alignment: .leading)
             sortLabel(t("Channel"), .channel)
-                .frame(width: Metrics.columnChannel, alignment: .leading)
+                .frame(width: Metrics.columnChannel * scale, alignment: .leading)
             sortLabel(t("Security"), .security)
-                .frame(width: Metrics.columnSecurity, alignment: .leading)
+                .frame(width: Metrics.columnSecurity * scale, alignment: .leading)
             Text("Quality")
-                .font(.columnHeader)
+                .scalableFont(10, .semibold)
                 .foregroundStyle(Palette.textTertiary)
                 .textCase(.uppercase)
                 .kerning(0.6)
-                .frame(width: Metrics.columnQuality, alignment: .leading)
+                .frame(width: Metrics.columnQuality * scale, alignment: .leading)
             Spacer(minLength: 0)
         }
     }
@@ -976,6 +979,9 @@ struct ColumnHeaderRow: View {
 // MARK: - Row
 
 struct NetworkRow: View {
+    @Environment(\.textScale) private var rowTextScale
+
+    private var scale: CGFloat { max(1, rowTextScale) }
     var network: WiFiNetwork
     var isSelected: Bool
     var isConnected: Bool
@@ -992,14 +998,14 @@ struct NetworkRow: View {
                     .scalableFont(12, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.signalColor(network.rssi))
             }
-            .frame(width: Metrics.columnSignal, alignment: .leading)
+            .frame(width: Metrics.columnSignal * scale, alignment: .leading)
 
             // Name
             HStack(spacing: 7) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
                         Text(network.displayName)
-                            .font(.rowTitle)
+                            .scalableFont(13.5, .semibold)
                             .foregroundStyle(network.isHidden ? Palette.textSecondary : Palette.text)
                             .lineLimit(1)
                         if network.isHidden {
@@ -1024,19 +1030,20 @@ struct NetworkRow: View {
                     }
                     HStack(spacing: 5) {
                         Text(network.vendor ?? network.bssid ?? (network.nameUnavailable ? "name withheld by macOS" : t("Unknown vendor")))
-                            .font(.rowSubtitle)
+                            .scalableFont(11, .medium)
+                            .lineLimit(1)
                             .foregroundStyle(network.nameUnavailable ? Palette.amber.opacity(0.85) : Palette.textTertiary)
                         if !network.isHidden {
                             Text("·").foregroundStyle(Palette.textTertiary.opacity(0.5))
                             Text("802.11\(network.phy)")
-                                .font(.rowSubtitle)
+                                .scalableFont(11, .medium)
                                 .foregroundStyle(Palette.textTertiary)
                             Text("·").foregroundStyle(Palette.textTertiary.opacity(0.5))
                             Text(network.widthLabel)
-                                .font(.rowSubtitle)
+                                .scalableFont(11, .medium)
                                 .foregroundStyle(Palette.textTertiary)
                         }
-                    }
+                    }.lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
@@ -1044,7 +1051,7 @@ struct NetworkRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             BandPill(band: network.band)
-                .frame(width: Metrics.columnBand, alignment: .leading)
+                .frame(width: Metrics.columnBand * scale, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(network.channel > 0 ? "\(network.channel)" : "—")
@@ -1057,7 +1064,7 @@ struct NetworkRow: View {
             .frame(width: Metrics.columnChannel, alignment: .leading)
 
             SecurityChip(security: network.security, truncates: true)
-                .frame(width: Metrics.columnSecurity, alignment: .leading)
+                .frame(width: Metrics.columnSecurity * scale, alignment: .leading)
 
             HStack(spacing: 6) {
                 ZStack(alignment: .leading) {
@@ -1070,12 +1077,12 @@ struct NetworkRow: View {
                     .scalableFont(10.5, .medium, design: .monospaced)
                     .foregroundStyle(Palette.textSecondary)
             }
-            .frame(width: Metrics.columnQuality, alignment: .leading)
+            .frame(width: Metrics.columnQuality * scale, alignment: .leading)
 
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
-        .frame(height: Metrics.rowHeight)
+        .frame(minHeight: Metrics.rowHeight * scale)
         .background(rowBackground)
         .overlay(alignment: .leading) {
             if isSelected {
