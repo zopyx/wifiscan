@@ -48,7 +48,7 @@ struct SidebarView: View {
             ZStack {
                 Rectangle().fill(Palette.ink.opacity(0.55))
                 LinearGradient(
-                    colors: [Color.white.opacity(0.055), Color.white.opacity(0.012)],
+                    colors: [Palette.wash(0.055), Palette.wash(0.012)],
                     startPoint: .top,
                     endPoint: .bottom
                 )
@@ -129,7 +129,7 @@ struct SidebarView: View {
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.07))
+                    Capsule().fill(Palette.wash(0.07))
                     Capsule()
                         .fill(Palette.bandColor(band).opacity(0.85))
                         .frame(width: max(3, proxy.size.width * CGFloat(count) / CGFloat(total)))
@@ -196,7 +196,7 @@ struct SidebarView: View {
         .padding(11)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.05))
+                .fill(Palette.wash(0.05))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -293,15 +293,15 @@ private struct NavRow: View {
                         .foregroundStyle(isSelected ? Palette.cyan : Palette.textTertiary)
                         .padding(.horizontal, 5)
                         .padding(.vertical, 1)
-                        .background(Capsule().fill(Color.white.opacity(isSelected ? 0.10 : 0.05)))
+                        .background(Capsule().fill(Palette.wash(isSelected ? 0.10 : 0.05)))
                 }
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 7)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isSelected ? Color.white.opacity(0.085)
-                          : (hovering ? Color.white.opacity(0.04) : Color.clear))
+                    .fill(isSelected ? Palette.wash(0.085)
+                          : (hovering ? Palette.wash(0.04) : Color.clear))
             )
             .overlay(alignment: .leading) {
                 if isSelected {
@@ -348,7 +348,7 @@ struct AppMark: View {
                     endPoint: .bottomTrailing
                 ))
             RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.20), lineWidth: 0.8)
+                .strokeBorder(Palette.wash(0.20), lineWidth: 0.8)
             WifiGlyph()
                 .stroke(Color.white, style: StrokeStyle(lineWidth: size * 0.062, lineCap: .round))
                 .frame(width: size * 0.56, height: size * 0.44)

@@ -166,7 +166,7 @@ struct ChannelsView: View {
                         VStack(spacing: 4) {
                             ZStack(alignment: .bottom) {
                                 RoundedRectangle(cornerRadius: 2)
-                                    .fill(Color.white.opacity(0.05))
+                                    .fill(Palette.wash(0.05))
                                     .frame(height: 56)
                                 RoundedRectangle(cornerRadius: 2)
                                     .fill(Palette.loadColor(score.load).opacity(0.85))
@@ -358,10 +358,10 @@ struct ChannelChart: View {
                 var line = Path()
                 line.move(to: CGPoint(x: insets.leading, y: y(rssi)))
                 line.addLine(to: CGPoint(x: size.width - insets.trailing, y: y(rssi)))
-                context.stroke(line, with: .color(.white.opacity(rssi == -90 ? 0.16 : 0.07)), lineWidth: 1)
+                context.stroke(line, with: .color(Palette.wash(rssi == -90 ? 0.16 : 0.07)), lineWidth: 1)
                 let label = Text("\(rssi)")
                     .font(.mono(8, .medium))
-                    .foregroundColor(Color.white.opacity(0.34))
+                    .foregroundColor(Palette.wash(0.34))
                 context.draw(label, at: CGPoint(x: insets.leading - 5, y: y(rssi)), anchor: .trailing)
             }
 
@@ -375,12 +375,12 @@ struct ChannelChart: View {
                 var line = Path()
                 line.move(to: CGPoint(x: gx, y: insets.top))
                 line.addLine(to: CGPoint(x: gx, y: insets.top + plotHeight))
-                context.stroke(line, with: .color(.white.opacity(0.05)), lineWidth: 1)
+                context.stroke(line, with: .color(Palette.wash(0.05)), lineWidth: 1)
 
                 if gx - lastLabelX > 22 || lastLabelX < 0 {
                     let label = Text("\(channel)")
                         .font(.mono(8, .semibold))
-                        .foregroundColor(Color.white.opacity(0.38))
+                        .foregroundColor(Palette.wash(0.38))
                     context.draw(label, at: CGPoint(x: gx, y: size.height - 8), anchor: .center)
                     lastLabelX = gx
                 }
@@ -437,7 +437,7 @@ struct ChannelChart: View {
             var base = Path()
             base.move(to: CGPoint(x: insets.leading, y: insets.top + plotHeight))
             base.addLine(to: CGPoint(x: size.width - insets.trailing, y: insets.top + plotHeight))
-            context.stroke(base, with: .color(.white.opacity(0.12)), lineWidth: 1)
+            context.stroke(base, with: .color(Palette.wash(0.12)), lineWidth: 1)
         }
     }
 

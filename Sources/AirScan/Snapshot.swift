@@ -218,6 +218,20 @@ enum Snapshot {
         render(RootView(model: light), name: "15-networks-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
 
+        // 15b/15c — borders and chips in light appearance on the other pages
+        let lightSpeed = demoModel()
+        lightSpeed.section = .speedTest
+        lightSpeed.speedTestPreview = .sample
+        lightSpeed.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
+        render(RootView(model: lightSpeed), name: "15b-speedtest-light.png", size: windowSize, to: dir,
+               background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
+
+        let lightChannels = demoModel()
+        lightChannels.section = .channels
+        lightChannels.channelsBand = .band5
+        render(RootView(model: lightChannels), name: "15c-channels-light.png", size: windowSize, to: dir,
+               background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
+
         // 21 — the networks page at the largest text size (1.5x): chrome, columns
         // and rows scale with it, nothing clips at the derived window minimum
         let savedTextSize = AppSettings.shared.textSize

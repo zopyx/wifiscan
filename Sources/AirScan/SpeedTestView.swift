@@ -831,7 +831,7 @@ struct TachoGauge: View {
         track.addArc(center: centre, radius: radius,
                      startAngle: .degrees(startAngle),
                      endAngle: .degrees(startAngle + sweep), clockwise: false)
-        context.stroke(track, with: .color(.white.opacity(0.075)),
+        context.stroke(track, with: .color(Palette.wash(0.075)),
                        style: StrokeStyle(lineWidth: thickness, lineCap: .round))
     }
 
@@ -858,13 +858,13 @@ struct TachoGauge: View {
             var tick = Path()
             tick.move(to: point(centre: centre, radius: outer, degrees: degrees))
             tick.addLine(to: point(centre: centre, radius: inner, degrees: degrees))
-            context.stroke(tick, with: .color(.white.opacity(major ? 0.42 : 0.18)),
+            context.stroke(tick, with: .color(Palette.wash(major ? 0.42 : 0.18)),
                            style: StrokeStyle(lineWidth: major ? 1.7 : 1, lineCap: .round))
 
             if index % 5 == 0 {
                 let text = Text(scaleLabel(scale * Double(index) / 10))
                     .font(.mono(9, .semibold))
-                    .foregroundColor(.white.opacity(0.5))
+                    .foregroundColor(Palette.wash(0.5))
                 let labelPoint = point(centre: centre, radius: radius + thickness * 1.05, degrees: degrees)
                 context.draw(text, at: labelPoint, anchor: .center)
             }
@@ -896,10 +896,10 @@ struct TachoGauge: View {
         var needle = Path()
         needle.move(to: point(centre: centre, radius: -radius * 0.10, degrees: degrees))
         needle.addLine(to: point(centre: centre, radius: radius * 0.93, degrees: degrees))
-        context.stroke(needle, with: .color(.white.opacity(0.92)),
+        context.stroke(needle, with: .color(Palette.wash(0.92)),
                        style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
         let hub = CGRect(x: centre.x - 5.5, y: centre.y - 5.5, width: 11, height: 11)
-        context.fill(Path(ellipseIn: hub), with: .color(.white.opacity(0.92)))
+        context.fill(Path(ellipseIn: hub), with: .color(Palette.wash(0.92)))
         let pin = CGRect(x: centre.x - 2.5, y: centre.y - 2.5, width: 5, height: 5)
         context.fill(Path(ellipseIn: pin), with: .color(Palette.ink))
     }

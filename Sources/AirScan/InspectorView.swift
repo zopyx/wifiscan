@@ -43,7 +43,7 @@ struct InspectorView: View {
         ZStack {
             Palette.ink
             LinearGradient(
-                colors: [Color.white.opacity(0.030), .clear],
+                colors: [Palette.wash(0.030), .clear],
                 startPoint: .top,
                 endPoint: .center
             )
@@ -75,7 +75,7 @@ struct InspectorView: View {
                     .frame(width: 22, height: 22)
                     .background(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(Color.white.opacity(0.05))
+                            .fill(Palette.wash(0.05))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -264,7 +264,7 @@ struct InspectorView: View {
                     .frame(height: 86)
                     .background(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(Color.white.opacity(0.018))
+                            .fill(Palette.wash(0.018))
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -291,7 +291,7 @@ struct InspectorView: View {
 
     private var statDivider: some View {
         Rectangle()
-            .fill(Color.white.opacity(0.055))
+            .fill(Palette.wash(0.055))
             .frame(width: 1, height: 17)
     }
 
@@ -359,7 +359,7 @@ struct InspectorView: View {
                     InspectorDetailRow(label: row.0, value: row.1, truncation: row.2)
                     if index < rows.count - 1 {
                         Rectangle()
-                            .fill(Color.white.opacity(0.04))
+                            .fill(Palette.wash(0.04))
                             .frame(height: 1)
                     }
                 }
@@ -406,7 +406,7 @@ struct InspectorView: View {
             .padding(.horizontal, 13)
             .padding(.vertical, 10)
         }
-        .background(Color.white.opacity(0.02))
+        .background(Palette.wash(0.02))
     }
 
     private func copy(_ value: String, toast: String) {
@@ -470,7 +470,7 @@ private struct QualityBar: View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.10))
+                    .fill(Palette.wash(0.10))
                 Capsule()
                     .fill(LinearGradient(
                         colors: [tint, Palette.mint],
@@ -570,7 +570,7 @@ private struct InspectorSparkline: View {
                 guide.addLine(to: CGPoint(x: plot.maxX, y: y(level)))
                 context.stroke(
                     guide,
-                    with: .color(.white.opacity(0.055)),
+                    with: .color(Palette.wash(0.055)),
                     style: StrokeStyle(lineWidth: 1, dash: [2, 3])
                 )
             }
@@ -583,7 +583,7 @@ private struct InspectorSparkline: View {
                 floor.addLine(to: CGPoint(x: plot.maxX, y: noiseY))
                 context.stroke(
                     floor,
-                    with: .color(.white.opacity(0.20)),
+                    with: .color(Palette.wash(0.20)),
                     style: StrokeStyle(lineWidth: 1, dash: [3, 3])
                 )
 
@@ -591,7 +591,7 @@ private struct InspectorSparkline: View {
                 // labels stay at their fixed size.
                 let floorLabel = Text("noise −\(Int(abs(noise)))")
                     .font(.mono(7.5, .medium))
-                    .foregroundColor(Color.white.opacity(0.30))
+                    .foregroundColor(Palette.wash(0.30))
                 context.draw(
                     floorLabel,
                     at: CGPoint(x: plot.maxX - 2, y: noiseY - 5),
@@ -647,7 +647,7 @@ private struct InspectorSparkline: View {
             for level in [rawMax, rawMin] {
                 let label = Text(axisLabel(level))
                     .font(.mono(8, .medium))
-                    .foregroundColor(Color.white.opacity(0.38))
+                    .foregroundColor(Palette.wash(0.38))
                 context.draw(
                     label,
                     at: CGPoint(x: plot.minX - 5, y: y(level)),

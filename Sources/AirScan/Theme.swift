@@ -16,6 +16,16 @@ extension Color {
         })
     }
 
+    /// Like `wash`, but with a separate alpha per appearance — hairlines need
+    /// more black on white to read as strongly as white on near-black.
+    static func adaptiveWash(dark: Double, light: Double) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            let level: CGFloat = isDark ? 1 : 0
+            return NSColor(srgbRed: level, green: level, blue: level, alpha: isDark ? dark : light)
+        })
+    }
+
     /// White wash on dark surfaces, black wash on light ones.
     static func wash(_ alpha: Double) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
@@ -53,8 +63,8 @@ enum Palette {
     static let surface = Color.wash(0.045)
     static let surfaceStrong = Color.wash(0.075)
     static let surfaceHover = Color.wash(0.065)
-    static let hairline = Color.wash(0.085)
-    static let hairlineSoft = Color.wash(0.05)
+    static let hairline = Color.adaptiveWash(dark: 0.09, light: 0.17)
+    static let hairlineSoft = Color.adaptiveWash(dark: 0.055, light: 0.12)
     static let cardTop = Color.wash(0.065)
     static let cardBottom = Color.wash(0.028)
 

@@ -167,7 +167,7 @@ struct NetworksView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 8)
-        .background(Color.white.opacity(0.02))
+        .background(Palette.wash(0.02))
         .overlay(alignment: .top) { Hairline() }
     }
 }
@@ -244,7 +244,7 @@ struct ChannelPanel: View {
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 8)
-        .background(Color.white.opacity(0.022))
+        .background(Palette.wash(0.022))
         .overlay(alignment: .top) { Hairline() }
     }
 }
@@ -326,7 +326,7 @@ struct SearchField: View {
         .frame(width: width)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.white.opacity(0.055))
+                .fill(Palette.wash(0.055))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -362,7 +362,7 @@ struct RefreshButton: View {
             .frame(width: 28, height: 26)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(0.055))
+                    .fill(Palette.wash(0.055))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -395,7 +395,7 @@ struct AutoRefreshMenu: View {
             .frame(height: 26)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(0.055))
+                    .fill(Palette.wash(0.055))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -448,7 +448,7 @@ struct ExportButton: View {
                 .frame(width: 28, height: 26)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.white.opacity(0.055))
+                        .fill(Palette.wash(0.055))
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -626,7 +626,7 @@ struct FilterBar: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.035))
+                .fill(Palette.wash(0.035))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -734,7 +734,7 @@ struct MHzField: View {
         }
         .padding(.horizontal, 7)
         .frame(width: 62, height: 22)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .background(Capsule().fill(Palette.wash(0.06)))
         .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
     }
 }
@@ -761,7 +761,7 @@ struct ChannelField: View {
         }
         .padding(.horizontal, 8)
         .frame(width: 124, height: 22)
-        .background(Capsule().fill(Color.white.opacity(0.06)))
+        .background(Capsule().fill(Palette.wash(0.06)))
         .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
     }
 }
@@ -776,7 +776,7 @@ struct ToggleChip: View {
             HStack(spacing: 6) {
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule()
-                        .fill(isOn ? Palette.mint.opacity(0.85) : Color.white.opacity(0.12))
+                        .fill(isOn ? Palette.mint.opacity(0.85) : Palette.wash(0.12))
                         .frame(width: 22, height: 13)
                     Circle()
                         .fill(Color.white)
@@ -810,7 +810,7 @@ struct SortControl: View {
             .foregroundStyle(Palette.textSecondary)
             .padding(.horizontal, 7)
             .frame(height: 22)
-            .background(Capsule().fill(Color.white.opacity(0.05)))
+            .background(Capsule().fill(Palette.wash(0.05)))
             .overlay(Capsule().strokeBorder(Palette.hairlineSoft, lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -854,7 +854,7 @@ struct SignalFloorSlider: View {
             let fraction = CGFloat(value - range.lowerBound) / CGFloat(range.upperBound - range.lowerBound)
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.white.opacity(0.10))
+                    .fill(Palette.wash(0.10))
                     .frame(height: 5)
                 Capsule()
                     .fill(LinearGradient(colors: [Palette.rose, Palette.amber, Palette.mint],
@@ -1068,7 +1068,7 @@ struct NetworkRow: View {
 
             HStack(spacing: 6) {
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.10))
+                    Capsule().fill(Palette.wash(0.10))
                         .frame(width: 34, height: 4)
                     Capsule().fill(Palette.signalColor(network.rssi))
                         .frame(width: max(3, 34 * CGFloat(network.signalQuality) / 100), height: 4)
@@ -1104,7 +1104,7 @@ struct NetworkRow: View {
                     endPoint: .trailing
                 )
             } else if hovering {
-                Color.white.opacity(0.035)
+                Palette.wash(0.035)
             } else {
                 Color.clear
             }
