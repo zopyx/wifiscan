@@ -4,6 +4,8 @@ import AirScanCore
 struct NetworksView: View {
     var model: AppModel
     @Environment(\.snapshotRowLimit) private var snapshotRowLimit
+    /// Group keys the user has opened; groups start collapsed.
+    @State private var expandedGroups: Set<String> = []
 
     private var rows: [WiFiNetwork] {
         guard let snapshotRowLimit else { return model.visibleNetworks }
@@ -37,6 +39,33 @@ struct NetworksView: View {
             result[network.id] = index
         }
         return result
+    }
+
+    /// Rows bucketed by SSID while `Group by name` is on. Hidden and withheld
+    /// names stay single rows: they are distinct access points, not one network.
+    private var groups: [NetworkGroup] {
+        var order: [String] = []
+        var buckets: [String: [WiFiNetwork]] = [:]
+        for network in rows {
+            let key = network.isHidden ? "ap:\(network.id)" : "ssid:\(network.ssid)"
+            if buckets[key] == nil {
+                order.append(key)
+                buckets[key] = []
+            }
+            buckets[key]?.append(network)
+        }
+        return order.map { key in
+            let members = buckets[key] ?? []
+            return NetworkGroup(id: key, title: members.first?.displayName ?? key, rows: members)
+        }
+    }
+
+    private func toggleGroup(_ id: String) {
+        if expandedGroups.contains(id) {
+            expandedGroups.remove(id)
+        } else {
+            expandedGroups.insert(id)
+        }
     }
 
     var body: some View {
@@ -101,57 +130,108 @@ struct NetworksView: View {
             Divider().overlay(Palette.hairlineSoft)
 
             MaybeScroll {
-                VStack(spacing: 0) {
-                    ForEach(rows) { network in
-                        let rowLabel: String = rowDescription(for: network)
-                        let rowSelected: Bool = network.id == model.selectedID
-                        NetworkRow(
-                            network: network,
-                            isSelected: rowSelected,
-                            isConnected: network.id == model.connectedID,
-                            history: model.history.record(for: network.id),
-                            unnamedOrdinal: unnamedOrdinals[network.id]
-                        )
-                        .onTapGesture { model.select(network) }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(rowLabel)
-                        .accessibilityAddTraits(rowSelected ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityAction { model.select(network) }
-                        .contextMenu {
-                            Button(t("Copy network name")) {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(network.displayName, forType: .string)
-                            }
-                            if let bssid = network.bssid {
-                                Button(t("Copy BSSID")) {
-                                    NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(bssid, forType: .string)
-                                }
-                            }
-                            Button(t("Filter by this name")) {
-                                model.setQuery(network.ssid)
-                            }
-                            Button("Show only \(network.band.title)") {
-                                model.filter.bands = [network.band]
-                            }
-                        }
-                        Divider()
-                            .overlay(Palette.hairlineSoft)
-                            .padding(.leading, 20)
-                    }
+                if model.groupByName {
+                    groupedRows
+                } else {
+                    flatRows
+                }
+            }
+        }
+    }
 
-                    if clippedRowCount > 0 {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.down")
-                                .scalableFont(8.5, .bold)
-                            Text("\(clippedRowCount) more network\(clippedRowCount == 1 ? "" : "s") below")
-                                .scalableFont(10.5, .medium)
-                        }
-                        .foregroundStyle(Palette.textTertiary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
+    private var flatRows: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { network in
+                networkRow(network)
+                rowDivider(leading: 20)
+            }
+            clippedNotice
+        }
+    }
+
+    private var groupedRows: some View {
+        VStack(spacing: 0) {
+            ForEach(groups) { group in
+                NetworkGroupHeader(
+                    group: group,
+                    isExpanded: expandedGroups.contains(group.id),
+                    hasSelectedChild: group.rows.contains { $0.id == model.selectedID }
+                ) {
+                    toggleGroup(group.id)
+                }
+                rowDivider(leading: 20)
+                if expandedGroups.contains(group.id) {
+                    ForEach(group.rows) { network in
+                        networkRow(network)
+                            .padding(.leading, 18)
+                            .background(alignment: .leading) { groupGuide }
+                        rowDivider(leading: 38)
                     }
                 }
+            }
+            clippedNotice
+        }
+    }
+
+    private func rowDivider(leading: CGFloat) -> some View {
+        Divider()
+            .overlay(Palette.hairlineSoft)
+            .padding(.leading, leading)
+    }
+
+    private var groupGuide: some View {
+        Rectangle()
+            .fill(Palette.hairlineSoft)
+            .frame(width: 1)
+            .padding(.leading, 29)
+    }
+
+    @ViewBuilder
+    private var clippedNotice: some View {
+        if clippedRowCount > 0 {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.down")
+                    .scalableFont(8.5, .bold)
+                Text("\(clippedRowCount) more network\(clippedRowCount == 1 ? "" : "s") below")
+                    .scalableFont(10.5, .medium)
+            }
+            .foregroundStyle(Palette.textTertiary)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+        }
+    }
+
+    private func networkRow(_ network: WiFiNetwork) -> some View {
+        let rowLabel: String = rowDescription(for: network)
+        let rowSelected: Bool = network.id == model.selectedID
+        return NetworkRow(
+            network: network,
+            isSelected: rowSelected,
+            isConnected: network.id == model.connectedID,
+            history: model.history.record(for: network.id),
+            unnamedOrdinal: unnamedOrdinals[network.id]
+        )
+        .onTapGesture { model.select(network) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rowLabel)
+        .accessibilityAddTraits(rowSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { model.select(network) }
+        .contextMenu {
+            Button(t("Copy network name")) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(network.displayName, forType: .string)
+            }
+            if let bssid = network.bssid {
+                Button(t("Copy BSSID")) {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(bssid, forType: .string)
+                }
+            }
+            Button(t("Filter by this name")) {
+                model.setQuery(network.ssid)
+            }
+            Button("Show only \(network.band.title)") {
+                model.filter.bands = [network.band]
             }
         }
     }
@@ -539,6 +619,19 @@ struct FilterBar: View {
                 }
                 .buttonStyle(.plain)
 
+                Button {
+                    model.groupByName.toggle()
+                } label: {
+                    FilterChip(
+                        title: t("Group by name"),
+                        isOn: model.groupByName,
+                        tint: Palette.cyan,
+                        systemImage: "square.stack.3d.up"
+                    )
+                }
+                .buttonStyle(.plain)
+                .help(t("Group access points of the same network name"))
+
                 if model.filter.isActive {
                     Button { model.resetFilter() } label: {
                         Text("Reset")
@@ -902,48 +995,265 @@ struct SignalFloorSlider: View {
 
 // MARK: - Active filter summary
 
+/// One removable chip per active filter condition, so a single condition can be
+/// cleared without throwing away the rest of the narrowing.
 struct ActiveFilterSummary: View {
     var model: AppModel
+
+    private enum Condition: Identifiable {
+        case query
+        case band(WiFiBand)
+        case security(WiFiSecurity.Group)
+        case channel
+        case frequency
+        case signalFloor
+        case secureOnly
+        case showHidden
+
+        var id: String {
+            switch self {
+            case .query: return "query"
+            case .band(let band): return "band-\(band.rawValue)"
+            case .security(let group): return "security-\(group.rawValue)"
+            case .channel: return "channel"
+            case .frequency: return "frequency"
+            case .signalFloor: return "signal-floor"
+            case .secureOnly: return "secure-only"
+            case .showHidden: return "show-hidden"
+            }
+        }
+    }
+
+    private var conditions: [Condition] {
+        var items: [Condition] = []
+        if !model.filter.query.trimmingCharacters(in: .whitespaces).isEmpty {
+            items.append(.query)
+        }
+        for band in [WiFiBand.band24, .band5, .band6, .unknown] where model.filter.bands.contains(band) {
+            items.append(.band(band))
+        }
+        for group in WiFiSecurity.Group.allCases where model.filter.securityGroups.contains(group) {
+            items.append(.security(group))
+        }
+        if !model.filter.channelQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+            items.append(.channel)
+        }
+        if model.filter.frequencyRange != nil {
+            items.append(.frequency)
+        }
+        if model.filter.minRSSI > -100 {
+            items.append(.signalFloor)
+        }
+        if model.filter.secureOnly {
+            items.append(.secureOnly)
+        }
+        if model.filter.showHidden {
+            items.append(.showHidden)
+        }
+        return items
+    }
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "line.3.horizontal.decrease.circle.fill")
                 .scalableFont(10, .semibold)
                 .foregroundStyle(Palette.cyan)
-            Text(summary)
-                .scalableFont(10.5, .medium)
-                .foregroundStyle(Palette.textSecondary)
-                .lineLimit(1)
+
+            ForEach(conditions) { condition in
+                RemovableFilterChip(label: label(for: condition)) {
+                    clear(condition)
+                }
+            }
+
             Spacer(minLength: 0)
+
+            Button {
+                model.resetFilter()
+            } label: {
+                Text(t("Reset"))
+                    .scalableFont(10.5, .semibold)
+                    .foregroundStyle(Palette.textTertiary)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 3)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(t("Reset filters"))
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Palette.cyan.opacity(0.07))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Palette.cyan.opacity(0.05))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Palette.cyan.opacity(0.16), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Palette.cyan.opacity(0.14), lineWidth: 1)
         )
     }
 
-    private var summary: String {
-        var parts: [String] = []
-        let query = model.filter.query.trimmingCharacters(in: .whitespaces)
-        if !query.isEmpty { parts.append("name contains “\(query)”") }
-        if !model.filter.bands.isEmpty {
-            parts.append("band " + model.filter.bands.map(\.short).sorted().joined(separator: "/"))
+    private func label(for condition: Condition) -> String {
+        switch condition {
+        case .query:
+            let query = model.filter.query.trimmingCharacters(in: .whitespaces)
+            return "\(t("Name contains")) “\(query)”"
+        case .band(let band):
+            return t(band.title)
+        case .security(let group):
+            return t(group.title)
+        case .channel:
+            let query = model.filter.channelQuery.trimmingCharacters(in: .whitespaces)
+            return "\(t("Channel")) \(query)"
+        case .frequency:
+            return "\(t("Frequency (MHz)")) \(model.filter.frequencyLabel ?? "")"
+        case .signalFloor:
+            return "\(t("Signal floor")) ≥ \(model.filter.minRSSI) dBm"
+        case .secureOnly:
+            return t("Secure only")
+        case .showHidden:
+            return t("Show hidden")
         }
-        if !model.filter.securityGroups.isEmpty {
-            parts.append(model.filter.securityGroups.map(\.title).sorted().joined(separator: ", "))
+    }
+
+    private func clear(_ condition: Condition) {
+        switch condition {
+        case .query:
+            model.setQuery("")
+        case .band(let band):
+            model.toggleBand(band)
+        case .security(let group):
+            model.toggleSecurityGroup(group)
+        case .channel:
+            model.setChannelQuery("")
+        case .frequency:
+            model.setFrequencyRange(nil)
+        case .signalFloor:
+            model.setMinRSSI(-100)
+        case .secureOnly:
+            model.setSecureOnly(false)
+        case .showHidden:
+            model.setShowHidden(false)
         }
-        if !model.filter.channelQuery.isEmpty { parts.append("channel \(model.filter.channelQuery)") }
-        if let frequency = model.filter.frequencyLabel { parts.append(frequency) }
-        if model.filter.minRSSI > -100 { parts.append("≥ \(model.filter.minRSSI) dBm") }
-        if model.filter.secureOnly { parts.append("secure only") }
-        if model.filter.showHidden { parts.append("hidden shown") }
-        return parts.joined(separator: " · ")
+    }
+}
+
+/// A filter chip with its own remove button, styled like `FilterChip`.
+struct RemovableFilterChip: View {
+    var label: String
+    var remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(label)
+                .scalableFont(10.5, .semibold)
+                .foregroundStyle(Palette.textSecondary)
+                .lineLimit(1)
+            Button(action: remove) {
+                Image(systemName: "xmark")
+                    .scalableFont(7.5, .bold)
+                    .foregroundStyle(Palette.cyan)
+                    .frame(width: 14, height: 14)
+                    .background(Circle().fill(Palette.wash(0.06)))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(t("Remove")) \(label)")
+            .help("\(t("Remove")) \(label)")
+        }
+        .padding(.leading, 9)
+        .padding(.trailing, 5)
+        .padding(.vertical, 4)
+        .background(Capsule().fill(Palette.wash(0.055)))
+        .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+        .fixedSize(horizontal: true, vertical: false)
+    }
+}
+
+// MARK: - Network groups
+
+/// Every access point of one SSID, rendered as one collapsible row while
+/// `Group by name` is on. Rows keep their flat order inside the group.
+struct NetworkGroup: Identifiable {
+    let id: String
+    let title: String
+    let rows: [WiFiNetwork]
+
+    var strongestRSSI: Int { rows.map(\.rssi).max() ?? -100 }
+
+    var bands: [WiFiBand] {
+        WiFiBand.allCases.filter { band in rows.contains { $0.band == band } }
+    }
+}
+
+/// Group row: name, access-point count, strongest signal and the bands in use.
+struct NetworkGroupHeader: View {
+    var group: NetworkGroup
+    var isExpanded: Bool
+    var hasSelectedChild: Bool
+    var toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            headerContent
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityHint(isExpanded ? t("Collapse") : t("Expand"))
+    }
+
+    private var headerContent: some View {
+        HStack(spacing: 7) {
+            Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                .scalableFont(8.5, .bold)
+                .foregroundStyle(Palette.textTertiary)
+                .frame(width: 10)
+
+            Text(t(group.title))
+                .scalableFont(13, .semibold)
+                .foregroundStyle(hasSelectedChild ? Palette.cyan : Palette.text)
+                .lineLimit(1)
+
+            countBadge
+
+            Spacer(minLength: 8)
+
+            SignalBars(rssi: group.strongestRSSI, height: 13)
+            Text(signalShort(group.strongestRSSI))
+                .scalableFont(11.5, .semibold, design: .monospaced)
+                .foregroundStyle(Palette.signalColor(group.strongestRSSI))
+
+            HStack(spacing: 4) {
+                ForEach(group.bands) { band in
+                    BandPill(band: band, compact: true)
+                }
+            }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(hasSelectedChild ? Palette.wash(0.04) : Palette.wash(0.022))
+        .contentShape(Rectangle())
+    }
+
+    private var countBadge: some View {
+        Text(countText)
+            .scalableFont(9.5, .semibold)
+            .foregroundStyle(Palette.textSecondary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Palette.wash(0.06)))
+            .overlay(Capsule().strokeBorder(Palette.hairline, lineWidth: 1))
+            .fixedSize()
+    }
+
+    private var countText: String {
+        let count = group.rows.count
+        let unit = t(count == 1 ? "access point" : "access points")
+        return "\(count) \(unit)"
+    }
+
+    private var accessibilityText: String {
+        "\(t(group.title)), \(countText), \(signalText(group.strongestRSSI))"
     }
 }
 
