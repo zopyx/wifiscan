@@ -9,6 +9,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     case networks
     case channels
     case speedTest
+    case after
 
     var id: String { rawValue }
 
@@ -17,6 +18,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .networks: return "Networks"
         case .channels: return "Channels"
         case .speedTest: return "Speed test"
+        case .after: return "Before & After"
         }
     }
 
@@ -25,6 +27,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .networks: return "antenna.radiowaves.left.and.right"
         case .channels: return "chart.bar.xaxis"
         case .speedTest: return "speedometer"
+        case .after: return "arrow.left.arrow.right.circle"
         }
     }
 
@@ -33,6 +36,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .networks: return "Live scan of every access point in range"
         case .channels: return "Channel load and the quietest frequencies"
         case .speedTest: return "Measure the line against a public server"
+        case .after: return "Compare a saved baseline with the current connection"
         }
     }
 }
@@ -206,6 +210,8 @@ final class AppModel {
     var location: LocationAccess = .unknown
     var demoMode = false
     var history = SignalHistory()
+    /// Saved snapshot for the Before & After comparison, persisted as JSON.
+    var baseline: SurveyBaseline?
     private var channelWatch = ChannelWatch()
     var autoRefresh: AutoRefresh = .off
     var section: AppSection = .networks
@@ -328,6 +334,7 @@ final class AppModel {
     func bootstrap() async {
         loadPreferences()
         history = SignalHistory.load()
+        baseline = SurveyBaseline.load()
         permission.observe { [weak self] status in
             let access = LocationPermission.map(status)
             Task { @MainActor [weak self] in
@@ -702,6 +709,70 @@ final class AppModel {
         }
     }
 
+    // MARK: Before & After
+
+    /// The current connection as a baseline snapshot, or nil when not connected.
+    func baselineCurrentSnapshot() -> SurveyBaseline? {
+        SurveyBaseline.capture(networks: networks,
+                               connected: interface,
+                               speed: speedResult,
+                               serverName: speedResult?.server.display)
+    }
+
+    /// Live comparison against the saved baseline, when both exist.
+    var baselineComparison: BaselineComparison? {
+        guard let baseline, let current = baselineCurrentSnapshot() else { return nil }
+        return BaselineComparison.compare(baseline: baseline, current: current)
+    }
+
+    func saveBaseline() {
+        guard let snapshot = baselineCurrentSnapshot() else {
+            showToast(t("Not connected — no baseline saved"))
+            return
+        }
+        baseline = snapshot
+        snapshot.save()
+        showToast(t("Baseline saved"))
+    }
+
+    func clearBaseline() {
+        baseline = nil
+        SurveyBaseline.clear()
+        showToast(t("Baseline cleared"))
+    }
+
+    @discardableResult
+    func exportBaselineSummary(to url: URL? = nil) -> URL? {
+        guard let baseline else {
+            showToast(t("Save a baseline first"))
+            return nil
+        }
+        guard let current = baselineCurrentSnapshot() else {
+            showToast(t("Connect to a Wi-Fi network to compare"))
+            return nil
+        }
+        let summary = BaselineComparison.redactedSummary(baseline: baseline, current: current)
+        let target: URL
+        if let url {
+            target = url
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "AirScan-before-after.txt"
+            panel.allowedContentTypes = [.plainText]
+            panel.title = t("Export Before & After summary (redacted)")
+            guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
+            target = chosen
+        }
+        do {
+            try summary.write(to: target, atomically: true, encoding: .utf8)
+            showToast(t("Exported redacted Before & After summary"))
+            return target
+        } catch {
+            showToast("Export failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     // MARK: Preferences
 
     private func loadPreferences() {
@@ -746,6 +817,7 @@ final class AppModel {
 
     func persistNow() {
         history.save()
+        baseline?.save()
         savePreferences()
     }
 

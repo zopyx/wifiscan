@@ -51,6 +51,8 @@ struct RootView: View {
                                   showsServerMenu: model.speedTestPreviewShowsServerMenu,
                                   previewMLabServers: model.speedTestPreviewMLabServers,
                                   model: model)
+                case .after:
+                    BeforeAfterView(model: model)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

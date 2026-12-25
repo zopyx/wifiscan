@@ -96,7 +96,7 @@ struct SidebarView: View {
     private func badge(for section: AppSection) -> String? {
         switch section {
         case .networks: return model.networks.isEmpty ? nil : "\(model.networks.count)"
-        case .channels, .speedTest: return nil
+        case .channels, .speedTest, .after: return nil
         }
     }
 
