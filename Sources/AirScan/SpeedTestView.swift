@@ -8,6 +8,8 @@ struct SpeedTestView: View {
     /// Snapshot seam: a fixed result and a fixed reading series, no network call.
     var preview: SpeedTestResult? = nil
     var previewUpdates: [SpeedTestUpdate] = []
+    /// Backing store so results and options survive leaving the page.
+    var model: AppModel? = nil
 
     @State private var options = SpeedTestOptions()
     @State private var current = SpeedTestUpdate.idle
@@ -23,14 +25,20 @@ struct SpeedTestView: View {
     @State private var customError: String?
     @State private var mlabServers: [MLabServer] = []
     @Environment(\.snapshotMode) private var snapshot
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(preview: SpeedTestResult? = nil,
          previewUpdates: [SpeedTestUpdate] = [],
          showsOptions: Bool = false,
          showsServerMenu: Bool = false,
-         previewMLabServers: [MLabServer] = []) {
+         previewMLabServers: [MLabServer] = [],
+         model: AppModel? = nil) {
         self.preview = preview
         self.previewUpdates = previewUpdates
+        self.model = model
+        _options = State(initialValue: model?.speedOptions ?? SpeedTestOptions())
+        _result = State(initialValue: model?.speedResult)
+        _server = State(initialValue: model?.speedResult?.server)
         _showOptions = State(initialValue: showsOptions)
         _picker = State(initialValue: showsServerMenu ? .server : nil)
         _mlabServers = State(initialValue: previewMLabServers)
@@ -104,7 +112,16 @@ struct SpeedTestView: View {
             .padding(.top, 18)
             .padding(.bottom, 18)
         }
-        .onDisappear { job?.cancel() }
+        .onDisappear {
+            guard running else { return }
+            job?.cancel()
+            job = nil
+            running = false
+            model?.speedInterrupted = true
+        }
+        .onChange(of: options) { _, updated in
+            model?.speedOptions = updated
+        }
     }
 
     // MARK: Header
@@ -292,7 +309,7 @@ struct SpeedTestView: View {
                    progress: shownStage == .download || shownStage == .upload ? current.fraction : 0,
                    phase: shownStage)
             .frame(width: 330, height: 268)
-            .animation(.easeOut(duration: 0.22), value: needleValue)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: needleValue)
     }
 
     // MARK: Primary action
@@ -363,6 +380,16 @@ struct SpeedTestView: View {
                     .foregroundStyle(Palette.textTertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if model?.speedInterrupted == true, !running {
+                Text(t("The test was interrupted when you left the page — Run again repeats the same server and settings."))
+                    .scalableFont(10.5, .medium)
+                    .foregroundStyle(Palette.amber)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(t("Wi-Fi link rate is the radio ceiling; this test measures internet throughput to the selected server."))
+                .scalableFont(10, .regular)
+                .foregroundStyle(Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -692,6 +719,7 @@ struct SpeedTestView: View {
         running = true
         failure = nil
         result = nil
+        model?.speedInterrupted = false
         updates = []
         current = .idle
         server = nil
@@ -709,6 +737,8 @@ struct SpeedTestView: View {
                     case .finished(let measured):
                         result = measured
                         server = measured.server
+                        model?.speedResult = measured
+                        model?.speedOptions = plan
                         current = SpeedTestUpdate(stage: .finished, elapsed: plan.duration,
                                                   duration: plan.duration, instantMbps: 0,
                                                   smoothedMbps: measured.downloadMbps,
