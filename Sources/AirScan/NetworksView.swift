@@ -335,6 +335,7 @@ struct SearchField: View {
         .onReceive(NotificationCenter.default.publisher(for: .focusSearchField)) { _ in
             focused = true
         }
+
     }
 }
 
@@ -1004,11 +1005,11 @@ struct NetworkRow: View {
             HStack(spacing: 7) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        Text(network.displayName)
+                        Text(t(network.displayName))
                             .scalableFont(13.5, .semibold)
                             .foregroundStyle(network.isHidden ? Palette.textSecondary : Palette.text)
                             .lineLimit(1)
-                        if network.isHidden {
+                        if network.isHidden && !network.nameUnavailable {
                             Text(unnamedOrdinal.map { "hidden #\($0)" } ?? "hidden")
                                 .scalableFont(8.5, .bold)
                                 .foregroundStyle(Palette.amber)

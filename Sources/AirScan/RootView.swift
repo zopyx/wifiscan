@@ -25,7 +25,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .frame(minWidth: Metrics.minimumWindowWidth(scale: chromeScale),
+        .frame(minWidth: Metrics.minimumWindowWidth(scale: chromeScale, inspectorVisible: model.inspectorVisible),
                minHeight: 640 * min(chromeScale, 1.2))
         .environment(\.textScale, settings.textScale)
         .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in

@@ -126,9 +126,10 @@ enum Metrics {
 
     /// Smallest window that still shows sidebar, every list column with room for
     /// the network name, and the inspector — all at the given text scale.
-    static func minimumWindowWidth(scale: CGFloat) -> CGFloat {
+    static func minimumWindowWidth(scale: CGFloat, inspectorVisible: Bool = true) -> CGFloat {
         let columns = columnSignal + columnBand + columnChannel + columnSecurity + columnQuality
-        return (sidebarWidth + inspectorWidth + columns + 260) * max(1, scale)
+        let inspector = inspectorVisible ? inspectorWidth : 0
+        return (sidebarWidth + inspector + columns + 260) * max(1, scale)
     }
 }
 

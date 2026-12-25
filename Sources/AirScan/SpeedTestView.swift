@@ -636,9 +636,17 @@ struct SpeedTestView: View {
 
             Spacer()
 
-            HStack(spacing: 5) {
-                Image(systemName: "lock.shield").scalableFont(10, .bold)
-                Text(t("Opt-in · nothing stored")).scalableFont(10.5, .medium, design: .monospaced)
+            VStack(alignment: .trailing, spacing: 2) {
+                HStack(spacing: 5) {
+                    Image(systemName: "lock.shield").scalableFont(10, .bold)
+                    Text(t("Only the selected server is contacted, and only while the test runs. Nothing is stored."))
+                        .scalableFont(10, .medium, design: .monospaced)
+                }
+                if options.backend.kind == .ndt7 {
+                    Text(t("M-Lab publishes test results and your client IP address."))
+                        .scalableFont(10, .semibold, design: .monospaced)
+                        .foregroundStyle(Palette.amber)
+                }
             }
             .foregroundStyle(Palette.textTertiary)
         }

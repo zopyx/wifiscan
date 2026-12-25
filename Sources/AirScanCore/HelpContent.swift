@@ -153,7 +153,7 @@ public enum HelpContent {
                 "With M-Lab, latency under load comes from the server's own TCP measurements (TCPInfo RTT) rather than a second probe connection, so the Under load figure appears even though no extra request runs."
             ]),
             HelpSection(heading: "What leaves your Mac", paragraphs: [
-                "Only the test traffic itself. There is no account, no identifier and no upload of the result: the last measurement stays in memory and disappears when the app quits.",
+                "Only the test traffic itself. There is no account, no identifier and no upload of the result: the last measurement stays in memory and disappears when the app quits. M-Lab is the exception: it publishes test results and the client IP address, see measurementlab.net/aup.",
                 "The server sees your IP address and the amount of data, exactly as it would for any web request. Nothing else is sent, and no other part of AirScan opens a network connection."
             ]),
             HelpSection(heading: "Reading the numbers", paragraphs: [

@@ -272,7 +272,8 @@ final class AppModel {
 
     var openCount: Int { networks.filter { !$0.security.isSecure }.count }
 
-    var hiddenCount: Int { networks.filter(\.isHidden).count }
+    /// Networks the filter hides. Name-withheld rows are not counted: they stay visible.
+    var hiddenCount: Int { networks.filter { $0.isHidden && !$0.nameUnavailable }.count }
 
     var statusLine: String {
         if demoMode && !appStorePresentation { return "Demo data" }

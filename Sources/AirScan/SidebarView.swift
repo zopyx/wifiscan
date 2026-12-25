@@ -150,7 +150,7 @@ struct SidebarView: View {
     private var connectedCard: some View {
         let info = model.interface
         let connected = model.connectedNetwork
-        let ssid = connected?.displayName ?? info.ssid
+        let ssid = connected.map { t($0.displayName) } ?? info.ssid
         let rssi = connected?.rssi ?? info.rssi
         let channel = connected?.channel ?? info.channel
         let band = connected?.band ?? info.band

@@ -75,7 +75,9 @@ public struct ScanFilter: Equatable, Sendable {
         if !securityGroups.isEmpty && !securityGroups.contains(network.security.group) { return false }
         if network.rssi < minRSSI { return false }
         if secureOnly && !network.security.isSecure { return false }
-        if !showHidden && network.isHidden { return false }
+        // A withheld name (no Location permission) is not a hidden network:
+        // the radio data is still usable, so only intentional hidden APs are filtered.
+        if !showHidden && network.isHidden && !network.nameUnavailable { return false }
 
         if let window = frequencyRange {
             let block = ChannelMath.block(center: network.channel, width: network.widthMHz, band: network.band)

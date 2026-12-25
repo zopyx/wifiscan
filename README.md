@@ -199,11 +199,15 @@ What is *not* automated, and why:
   *Developer ID Application*.
 - **App review notes.** Worth saying plainly that the app only reads CoreWLAN
   scan results, requests Location solely because macOS gates SSIDs behind it,
-  and makes no network calls of its own.
+  and makes no network calls of its own except the optional Speed test — started
+  by the user, to the provider named on that page (see Privacy).
 
 ## Privacy
 
-- No network calls, no analytics, no crash reporting, no accounts.
+- No analytics, no crash reporting, no accounts. The only outbound connection is the
+  Speed test you start yourself, to the provider named on that page (Cloudflare, M-Lab,
+  LibreSpeed or your own endpoint). M-Lab publishes test results and the client IP
+  address — the app states this next to the Start button when M-Lab is selected.
 - Scan results stay on the machine (`~/Library/Application Support/AirScan/`).
 - Location access is used only to let macOS release SSID/BSSID strings.
 

@@ -238,7 +238,12 @@ struct AppCommands: Commands {
             .keyboardShortcut("k", modifiers: [.command, .shift])
             Divider()
             Button(t("Search Networks")) {
-                NotificationCenter.default.post(name: .focusSearchField, object: nil)
+                model.section = .networks
+                // Posted one hop later: from another page the search field does
+                // not exist yet when the button fires.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                    NotificationCenter.default.post(name: .focusSearchField, object: nil)
+                }
             }
             .keyboardShortcut("f", modifiers: .command)
             Menu("Sort By") {

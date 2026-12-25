@@ -74,18 +74,25 @@ public extension ChannelAnalysis {
 
         var parts: [String] = []
         if best.networkCount == 0 {
-            parts.append("Nothing else radiates there.")
+            // A single scan cannot prove a channel is empty in the world, only
+            // that nothing overlapping was heard.
+            parts.append("No overlapping access points detected in this scan.")
         } else {
             let plural = best.networkCount == 1 ? "network" : "networks"
-            parts.append("\(best.networkCount) \(plural) there — \(best.percent)% of this band's interference.")
+            let strongest = strongestOverlap(channel: best.channel, band: band, networks: networks)
+                .map { " (strongest \($0) dBm)" } ?? ""
+            parts.append("\(best.networkCount) overlapping \(plural)\(strongest).")
         }
         if let currentChannel, currentChannel != best.channel, let currentScore {
+            let curPlural = currentScore.networkCount == 1 ? "network" : "networks"
+            let curStrongest = strongestOverlap(channel: currentChannel, band: band, networks: networks)
+                .map { " (strongest \($0) dBm)" } ?? ""
+            parts.append("Your channel \(currentChannel): \(currentScore.networkCount) overlapping \(curPlural)\(curStrongest).")
             let ratio = currentScore.load / max(best.load, 0.001)
             if ratio >= 1.15 {
-                let formatted = String(format: "%.1f", ratio)
-                parts.append("Channel \(currentChannel) carries \(formatted)× as much.")
+                parts.append("Moving would cut the detected overlap clearly; scan again after switching to verify.")
             } else {
-                parts.append("Channel \(currentChannel) is about as quiet.")
+                parts.append("The difference is small — stay on Auto unless you still see problems.")
             }
         }
         if dfs {
@@ -106,6 +113,18 @@ public extension ChannelAnalysis {
                              currentLoad: currentScore?.load,
                              headline: headline,
                              detail: parts.joined(separator: " "))
+    }
+
+    /// Strongest RSSI of any network whose occupied block covers `channel`.
+    static func strongestOverlap(channel: Int, band: WiFiBand, networks: [WiFiNetwork]) -> Int? {
+        let probe = ChannelMath.frequencyMHz(channel: channel, band: band)
+        var strongest: Int?
+        for net in networks where net.band == band {
+            let block = ChannelMath.block(center: net.channel, width: net.widthMHz, band: band)
+            guard probe >= block.low, probe <= block.high else { continue }
+            if strongest == nil || net.rssi > strongest! { strongest = net.rssi }
+        }
+        return strongest
     }
 
     /// Ranking cost: interference plus a fixed price for DFS, so an empty DFS

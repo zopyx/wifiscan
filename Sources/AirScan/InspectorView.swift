@@ -124,7 +124,7 @@ struct InspectorView: View {
 
     private func identity(_ network: WiFiNetwork) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            Text(network.displayName)
+            Text(t(network.displayName))
                 .scalableFont(16, .semibold, design: .rounded)
                 .foregroundStyle(network.isHidden ? Palette.textSecondary : Palette.text)
                 .lineLimit(1)

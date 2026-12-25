@@ -100,7 +100,14 @@ final class ChannelAdviceTests: XCTestCase {
         XCTAssertNotNil(advice)
         XCTAssertNotEqual(advice!.channel, 36)
         XCTAssertTrue(advice!.headline.hasPrefix("Use channel"))
-        XCTAssertTrue(advice!.detail.contains("carries"), advice!.detail)
+        XCTAssertTrue(advice!.detail.contains("Your channel 36: 2 overlapping networks"), advice!.detail)
+        XCTAssertFalse(advice!.detail.contains("×"), "no runaway load ratio in the copy: \(advice!.detail)")
+        XCTAssertTrue(advice!.detail.contains("scan again"), advice!.detail)
+
+        // An empty candidate must be worded as a scan observation, not a promise.
+        let empty = ChannelAnalysis.advice(for: [makeNetwork(ssid: "Solo", rssi: -50, channel: 36, width: 20, band: .band5)],
+                                           band: .band5, currentChannel: 36)
+        XCTAssertTrue(empty!.detail.contains("No overlapping access points detected in this scan."), empty!.detail)
     }
 
     // MARK: Widths

@@ -282,3 +282,27 @@ final class ScanFilterSortingTests: XCTestCase {
         XCTAssertEqual(filter.apply(to: networks).map(\.ssid), ["alpha", "Charlie"])
     }
 }
+
+final class WithheldNameFilterTests: XCTestCase {
+
+    func testWithheldNamesStayVisibleWhileTrueHiddenNetworksAreFiltered() {
+        // macOS withholds SSID *and* BSSID without Location permission.
+        let withheld = WiFiNetwork(ssid: "", bssid: nil, rssi: -62, noise: -95, channel: 36,
+                                   widthMHz: 80, band: .band5,
+                                   security: WiFiSecurity(group: .wpa3, label: "WPA3"), phy: "ax")
+        // A hidden AP still broadcasts its BSSID — that one is intentionally hidden.
+        let hidden = WiFiNetwork(ssid: "", bssid: "AA:BB:CC:DD:EE:01", rssi: -70, noise: -95, channel: 6,
+                                 widthMHz: 20, band: .band24,
+                                 security: WiFiSecurity(group: .wpa2, label: "WPA2"), phy: "n")
+        var filter = ScanFilter()
+        filter.query = ""
+
+        XCTAssertTrue(filter.matches(withheld), "radio data must be usable with Location declined")
+        XCTAssertFalse(filter.matches(hidden), "intentionally hidden APs stay behind the Hidden chip")
+
+        filter.showHidden = true
+        XCTAssertTrue(filter.matches(hidden))
+        XCTAssertEqual(withheld.displayName, "Name unavailable")
+        XCTAssertEqual(hidden.displayName, "Hidden network")
+    }
+}

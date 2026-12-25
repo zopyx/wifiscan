@@ -168,6 +168,7 @@ public struct WiFiNetwork: Identifiable, Hashable, Sendable {
     public var nameUnavailable: Bool { ssid.isEmpty && (bssid ?? "").isEmpty }
 
     public var displayName: String {
+        if nameUnavailable { return "Name unavailable" }
         if isHidden { return "Hidden network" }
         return ssid
     }

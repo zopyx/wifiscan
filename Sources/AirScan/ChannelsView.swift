@@ -303,7 +303,7 @@ struct ChannelsView: View {
                     .kerning(0.6)
 
                 factRow(t("Access points"), "\(model.networks.filter { $0.band == band }.count)")
-                factRow(t("Strongest"), strongest.map { "\($0.displayName) · \($0.rssi) dBm" } ?? "—")
+                factRow(t("Strongest"), strongest.map { "\(t($0.displayName)) · \($0.rssi) dBm" } ?? "—")
                 factRow(t("Widest block"), widest.map { "\($0.widthMHz) MHz on ch \($0.channel)" } ?? "—")
                 factRow(t("Open networks"), open > 0 ? "\(open) — unencrypted" : "none")
                 factRow(t("Hidden"), "\(model.networks.filter { $0.band == band && $0.isHidden }.count)")
