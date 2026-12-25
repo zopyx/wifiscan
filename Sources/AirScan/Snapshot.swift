@@ -232,6 +232,12 @@ enum Snapshot {
         render(RootView(model: lightChannels), name: "15c-channels-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
 
+        // 23 — grouped by network name: mesh / multiband access points collapsed
+        // under one SSID row
+        let grouped = demoModel()
+        grouped.groupByName = true
+        render(RootView(model: grouped), name: "23-networks-grouped.png", size: windowSize, to: dir)
+
         // 22 — percent signal display: the Signal column carries the percentage,
         // so the Quality column is reclaimed
         let savedDisplay = AppSettings.shared.signalDisplay
