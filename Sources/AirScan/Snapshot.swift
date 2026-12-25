@@ -232,6 +232,13 @@ enum Snapshot {
         render(RootView(model: lightChannels), name: "15c-channels-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
 
+        // 22 — percent signal display: the Signal column carries the percentage,
+        // so the Quality column is reclaimed
+        let savedDisplay = AppSettings.shared.signalDisplay
+        AppSettings.shared.signalDisplay = .percent
+        render(RootView(model: demoModel()), name: "22-networks-percent.png", size: windowSize, to: dir)
+        AppSettings.shared.signalDisplay = savedDisplay
+
         // 21 — the networks page at the largest text size (1.5x): chrome, columns
         // and rows scale with it, nothing clips at the derived window minimum
         let savedTextSize = AppSettings.shared.textSize

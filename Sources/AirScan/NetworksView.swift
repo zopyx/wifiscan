@@ -14,6 +14,19 @@ struct NetworksView: View {
         max(0, model.visibleNetworks.count - rows.count)
     }
 
+    /// VoiceOver sentence per row: what it is, how strong, where, how secure.
+    private func rowDescription(for network: WiFiNetwork) -> String {
+        var parts: [String] = [t(network.displayName)]
+        parts.append(signalText(network.rssi))
+        if !network.isHidden {
+            parts.append(network.band.rawValue)
+            parts.append("\(t("Channel")) \(network.channel)")
+            parts.append(network.security.label)
+        }
+        if network.id == model.connectedID { parts.append(t("Connected")) }
+        return parts.joined(separator: ", ")
+    }
+
     /// Several access points can broadcast no SSID at all; they are distinct APs,
     /// so number them instead of rendering four identical t("Hidden network") rows.
     private var unnamedOrdinals: [String: Int] {
@@ -90,14 +103,20 @@ struct NetworksView: View {
             MaybeScroll {
                 VStack(spacing: 0) {
                     ForEach(rows) { network in
+                        let rowLabel: String = rowDescription(for: network)
+                        let rowSelected: Bool = network.id == model.selectedID
                         NetworkRow(
                             network: network,
-                            isSelected: network.id == model.selectedID,
+                            isSelected: rowSelected,
                             isConnected: network.id == model.connectedID,
                             history: model.history.record(for: network.id),
                             unnamedOrdinal: unnamedOrdinals[network.id]
                         )
                         .onTapGesture { model.select(network) }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(rowLabel)
+                        .accessibilityAddTraits(rowSelected ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { model.select(network) }
                         .contextMenu {
                             Button(t("Copy network name")) {
                                 NSPasteboard.general.clearContents()
@@ -935,26 +954,30 @@ struct ColumnHeaderRow: View {
     @Environment(\.textScale) private var textScale
 
     private var scale: CGFloat { max(1, textScale) }
+    /// In percent mode the Signal column already shows quality; the Quality
+    /// column would repeat it, so it is dropped.
+    private var showsQuality: Bool { AppSettings.shared.signalDisplay == .dBm }
 
     var body: some View {
         HStack(spacing: 0) {
-            sortLabel(t("Signal"), .signal)
-                .frame(width: Metrics.columnSignal * scale, alignment: .leading)
             sortLabel(t("Network"), .name)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            sortLabel(t("Signal"), .signal)
+                .frame(width: Metrics.columnSignal * scale, alignment: .leading)
             sortLabel(t("Band"), .band)
                 .frame(width: Metrics.columnBand * scale, alignment: .leading)
             sortLabel(t("Channel"), .channel)
                 .frame(width: Metrics.columnChannel * scale, alignment: .leading)
             sortLabel(t("Security"), .security)
                 .frame(width: Metrics.columnSecurity * scale, alignment: .leading)
-            Text("Quality")
-                .scalableFont(10, .semibold)
-                .foregroundStyle(Palette.textTertiary)
-                .textCase(.uppercase)
-                .kerning(0.6)
-                .frame(width: Metrics.columnQuality * scale, alignment: .leading)
-            Spacer(minLength: 0)
+            if showsQuality {
+                Text("Quality")
+                    .scalableFont(10, .semibold)
+                    .foregroundStyle(Palette.textTertiary)
+                    .textCase(.uppercase)
+                    .kerning(0.6)
+                    .frame(width: Metrics.columnQuality * scale, alignment: .leading)
+            }
         }
     }
 
@@ -992,15 +1015,6 @@ struct NetworkRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // Signal
-            HStack(spacing: 7) {
-                SignalBars(rssi: network.rssi, height: 15)
-                Text(signalShort(network.rssi))
-                    .scalableFont(12, .semibold, design: .monospaced)
-                    .foregroundStyle(Palette.signalColor(network.rssi))
-            }
-            .frame(width: Metrics.columnSignal * scale, alignment: .leading)
-
             // Name
             HStack(spacing: 7) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -1051,6 +1065,16 @@ struct NetworkRow: View {
             .padding(.trailing, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
 
+
+            // Signal
+            HStack(spacing: 7) {
+                SignalBars(rssi: network.rssi, height: 15)
+                Text(signalShort(network.rssi))
+                    .scalableFont(12, .semibold, design: .monospaced)
+                    .foregroundStyle(Palette.signalColor(network.rssi))
+            }
+            .frame(width: Metrics.columnSignal * scale, alignment: .leading)
+
             BandPill(band: network.band)
                 .frame(width: Metrics.columnBand * scale, alignment: .leading)
 
@@ -1067,20 +1091,20 @@ struct NetworkRow: View {
             SecurityChip(security: network.security, truncates: true)
                 .frame(width: Metrics.columnSecurity * scale, alignment: .leading)
 
-            HStack(spacing: 6) {
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Palette.wash(0.10))
-                        .frame(width: 34, height: 4)
-                    Capsule().fill(Palette.signalColor(network.rssi))
-                        .frame(width: max(3, 34 * CGFloat(network.signalQuality) / 100), height: 4)
+            if AppSettings.shared.signalDisplay == .dBm {
+                HStack(spacing: 6) {
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Palette.wash(0.10))
+                            .frame(width: 34, height: 4)
+                        Capsule().fill(Palette.signalColor(network.rssi))
+                            .frame(width: max(3, 34 * CGFloat(network.signalQuality) / 100), height: 4)
+                    }
+                    Text("\(network.signalQuality)%")
+                        .scalableFont(10.5, .medium, design: .monospaced)
+                        .foregroundStyle(Palette.textSecondary)
                 }
-                Text("\(network.signalQuality)%")
-                    .scalableFont(10.5, .medium, design: .monospaced)
-                    .foregroundStyle(Palette.textSecondary)
+                .frame(width: Metrics.columnQuality * scale, alignment: .leading)
             }
-            .frame(width: Metrics.columnQuality * scale, alignment: .leading)
-
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, 20)
         .frame(minHeight: Metrics.rowHeight * scale)
@@ -1132,6 +1156,8 @@ struct PermissionBanner: View {
                     .foregroundStyle(Palette.textSecondary)
             }
             Spacer(minLength: 0)
+            Button(t("Try with sample data")) { model.enableDemoMode() }
+                .buttonStyle(GhostButtonStyle(tint: Palette.cyan, horizontal: 9, vertical: 4))
             Button(t("Open Settings")) { openLocationSettings() }
                 .buttonStyle(GhostButtonStyle(tint: Palette.amber, horizontal: 9, vertical: 4))
             Button(t("Request")) { model.requestLocationAccess() }

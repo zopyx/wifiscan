@@ -283,6 +283,10 @@ final class AppModel {
     }
 
     var subtitle: String {
+        if case .failed(let message) = state, !networks.isEmpty {
+            let stamp = lastScan.map { Self.clockFormatter.string(from: $0) } ?? "—"
+            return "Refresh failed (\(message)) · showing scan from \(stamp)"
+        }
         if isScanning && networks.isEmpty { return "Scanning for access points…" }
         let shown = visibleNetworks.count
         if isNarrowed {
@@ -479,6 +483,49 @@ final class AppModel {
                 guard let self else { return }
                 if !self.isScanning { await self.scan() }
             }
+        }
+    }
+
+    private static let clockFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+
+    /// Moves the selection through the visible list for keyboard navigation.
+    func stepSelection(_ delta: Int) {
+        let visible = visibleNetworks
+        guard !visible.isEmpty else { return }
+        if let selectedID, let index = visible.firstIndex(where: { $0.id == selectedID }) {
+            let next = max(0, min(visible.count - 1, index + delta))
+            self.selectedID = visible[next].id
+        } else {
+            self.selectedID = (delta >= 0 ? visible.first : visible.last)?.id
+        }
+    }
+
+    @discardableResult
+    func exportRedactedCSV(to url: URL? = nil) -> URL? {
+        let rows = filter.apply(to: networks)
+        let csv = CSVExporter.redactedString(for: rows)
+        let target: URL
+        if let url {
+            target = url
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "AirScan-redacted.csv"
+            panel.allowedContentTypes = [.commaSeparatedText]
+            panel.title = "Export networks as CSV (redacted)"
+            guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
+            target = chosen
+        }
+        do {
+            try csv.write(to: target, atomically: true, encoding: .utf8)
+            showToast("Exported \(rows.count) networks with names and BSSIDs redacted")
+            return target
+        } catch {
+            showToast("Export failed: \(error.localizedDescription)")
+            return nil
         }
     }
 

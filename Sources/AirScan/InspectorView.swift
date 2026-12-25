@@ -175,7 +175,7 @@ struct InspectorView: View {
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(signalShort(network.rssi))
+                            Text(signalValue(network.rssi))
                                 .scalableFont(34, .bold, design: .rounded)
                                 .monospacedDigit()
                                 .foregroundStyle(tint)
@@ -183,7 +183,7 @@ struct InspectorView: View {
                                 .scalableFont(11, .semibold)
                                 .foregroundStyle(Palette.textSecondary)
                         }
-                        Text(network.signalLabel)
+                        Text(t(network.signalLabel))
                             .scalableFont(11, .semibold)
                             .foregroundStyle(tint.opacity(0.92))
                     }
@@ -227,6 +227,29 @@ struct InspectorView: View {
 
     // MARK: History
 
+    private func trendText(_ summary: SignalSummary.Result) -> String {
+        let window = summary.windowSeconds >= 120
+            ? "\(Int((summary.windowSeconds / 60).rounded())) min"
+            : "\(Int(summary.windowSeconds.rounded())) s"
+        let verb: String
+        let delta: String
+        switch summary.trend {
+        case .fell(let db): verb = t("Signal fell"); delta = "\(db) dB"
+        case .rose(let db): verb = t("Signal rose"); delta = "\(db) dB"
+        case .steady: verb = t("Signal steady"); delta = ""
+        }
+        let tail = "\(t("over the last")) \(window)"
+        return delta.isEmpty ? "\(verb) (\(tail))" : "\(verb) \(delta) (\(tail))"
+    }
+
+    private func trendTint(_ trend: SignalSummary.Trend) -> Color {
+        switch trend {
+        case .fell: return Palette.amber
+        case .rose: return Palette.mint
+        case .steady: return Palette.textTertiary
+        }
+    }
+
     private func historyCard(_ network: WiFiNetwork) -> some View {
         let samples = model.history.samples(for: network.id)
 
@@ -249,6 +272,11 @@ struct InspectorView: View {
                         .frame(height: 86)
 
                     if let record = model.history.record(for: network.id) {
+                        if let summary = SignalSummary.summarize(record.samples) {
+                            Text(trendText(summary))
+                                .scalableFont(10.5, .semibold)
+                                .foregroundStyle(trendTint(summary.trend))
+                        }
                         historyStats(record)
                     }
                 } else {

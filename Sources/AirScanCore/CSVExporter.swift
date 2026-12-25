@@ -37,6 +37,25 @@ public enum CSVExporter {
     }
 
     /// RFC 4180 field escaping.
+    /// The same table with network names and BSSIDs replaced by aliases, for
+    /// sharing a scan without exposing neighbours' identifiers.
+    public static func redactedString(for networks: [WiFiNetwork]) -> String {
+        var aliases: [String: String] = [:]
+        func alias(for ssid: String) -> String {
+            if let existing = aliases[ssid] { return existing }
+            let name = "Network \(aliases.count + 1)"
+            aliases[ssid] = name
+            return name
+        }
+        let masked = networks.map { network -> WiFiNetwork in
+            var copy = network
+            copy.ssid = alias(for: network.ssid)
+            copy.bssid = "xx:xx:xx:xx:xx:xx"
+            return copy
+        }
+        return string(for: masked, history: nil)
+    }
+
     public static func escape(_ value: String) -> String {
         // `contains("\r")` misses CRLF: Swift treats "\r\n" as one Character.
         let needsQuoting = value.contains(",")

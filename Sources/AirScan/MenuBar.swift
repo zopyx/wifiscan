@@ -83,8 +83,10 @@ struct MenuBarPanel: View {
             }
             .keyboardShortcut("r")
 
-            Button(t("Open Wifi AirScan")) {
+            Button(t("Open current connection")) {
                 NSApp.activate(ignoringOtherApps: true)
+                NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
+                model.section = .networks
             }
 
             Divider()

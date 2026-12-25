@@ -121,6 +121,14 @@ func t(_ english: String) -> String {
 
 /// RSSI formatted per the signal-display preference, without unit ("−52" or "82%").
 @MainActor
+func signalValue(_ rssi: Int) -> String {
+    switch AppSettings.shared.signalDisplay {
+    case .dBm: return rssi < 0 ? "−\(abs(rssi))" : "\(rssi)"
+    case .percent: return "\(SignalScale.quality(for: rssi))"
+    }
+}
+
+@MainActor
 func signalShort(_ rssi: Int) -> String {
     switch AppSettings.shared.signalDisplay {
     case .dBm: return rssi < 0 ? "−\(abs(rssi))" : "\(rssi)"

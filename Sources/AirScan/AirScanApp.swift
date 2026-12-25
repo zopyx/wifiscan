@@ -223,6 +223,12 @@ struct AppCommands: Commands {
                 .keyboardShortcut("r", modifiers: .command)
             Button(t("Export CSV…")) { model.exportCSV() }
                 .keyboardShortcut("e", modifiers: .command)
+            Button(t("Export CSV (Redacted)…")) { model.exportRedactedCSV() }
+            Divider()
+            Button(t("Next Network")) { model.stepSelection(1) }
+                .keyboardShortcut(.downArrow, modifiers: .command)
+            Button(t("Previous Network")) { model.stepSelection(-1) }
+                .keyboardShortcut(.upArrow, modifiers: .command)
             Button(model.inspectorVisible ? "Hide Inspector" : "Show Inspector") {
                 model.inspectorVisible.toggle()
             }

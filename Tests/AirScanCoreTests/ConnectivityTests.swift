@@ -99,3 +99,52 @@ final class ConnectivityTests: XCTestCase {
         XCTAssertNotNil(object["connected"])
     }
 }
+
+final class SignalSummaryTests: XCTestCase {
+
+    private func sample(_ seconds: Double, _ rssi: Int) -> SignalSample {
+        SignalSample(time: Date(timeIntervalSince1970: 1_000 + seconds), rssi: rssi, noise: -95)
+    }
+
+    func testFallAndRiseAndSteadyAreRecognised() {
+        let fell = SignalSummary.summarize([sample(0, -52), sample(60, -58), sample(120, -64)])
+        XCTAssertEqual(fell?.trend, .fell(12))
+        XCTAssertEqual(fell?.windowSeconds, 120)
+
+        let rose = SignalSummary.summarize([sample(0, -70), sample(30, -64), sample(30.5, -62)])
+        XCTAssertEqual(rose?.trend, .rose(8))
+
+        let steady = SignalSummary.summarize([sample(0, -60), sample(30, -59), sample(60, -61)])
+        XCTAssertEqual(steady?.trend, .steady)
+    }
+
+    func testNeedsEnoughSamplesAndTime() {
+        XCTAssertNil(SignalSummary.summarize([sample(0, -50), sample(1, -60)]))
+        XCTAssertNil(SignalSummary.summarize([sample(0, -50), sample(2, -60), sample(4, -70)]),
+                     "under five seconds of history is noise, not a trend")
+    }
+}
+
+final class RedactedExportTests: XCTestCase {
+
+    func testRedactedCSVHidesNamesAndBSSIDs() {
+        let networks = [
+            WiFiNetwork(ssid: "Secret Net", bssid: "AA:BB:CC:DD:EE:01", rssi: -55, noise: -95,
+                        channel: 36, widthMHz: 80, band: .band5,
+                        security: WiFiSecurity(group: .wpa3, label: "WPA3"), phy: "ax"),
+            WiFiNetwork(ssid: "Secret Net", bssid: "AA:BB:CC:DD:EE:02", rssi: -60, noise: -95,
+                        channel: 40, widthMHz: 80, band: .band5,
+                        security: WiFiSecurity(group: .wpa3, label: "WPA3"), phy: "ax"),
+            WiFiNetwork(ssid: "Other", bssid: "AA:BB:CC:DD:EE:03", rssi: -70, noise: -95,
+                        channel: 6, widthMHz: 20, band: .band24,
+                        security: WiFiSecurity(group: .wpa2, label: "WPA2"), phy: "n"),
+        ]
+        let csv = CSVExporter.redactedString(for: networks)
+        XCTAssertFalse(csv.contains("Secret Net"))
+        XCTAssertFalse(csv.contains("Other"))
+        XCTAssertFalse(csv.contains("AA:BB:CC"))
+        XCTAssertTrue(csv.contains("Network 1"))
+        XCTAssertTrue(csv.contains("Network 2"))
+        XCTAssertEqual(csv.components(separatedBy: "\r\n").filter { !$0.isEmpty }.count, 4)
+    }
+}
