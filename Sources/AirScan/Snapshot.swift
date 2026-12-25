@@ -232,6 +232,27 @@ enum Snapshot {
         render(RootView(model: lightChannels), name: "15c-channels-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
 
+        // 24 — Before & After: empty state, comparison, and the empty-state page
+        let baEmpty = demoModel()
+        baEmpty.section = .after
+        baEmpty.baseline = nil
+        render(RootView(model: baEmpty), name: "24a-beforeafter-empty.png", size: windowSize, to: dir)
+
+        let baCompare = demoModel()
+        baCompare.section = .after
+        baCompare.speedTestPreview = .sample
+        baCompare.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
+        if let baseline = SurveyBaseline.capture(networks: baCompare.networks,
+                                                 connected: baCompare.interface,
+                                                 speed: .sample,
+                                                 serverName: "Cloudflare") {
+            baCompare.baseline = baseline
+        }
+        // Simulate "after": weaker signal, another channel, slower throughput
+        baCompare.interface.rssi = baCompare.interface.rssi + 6
+        baCompare.interface.channel = 44
+        render(RootView(model: baCompare), name: "24b-beforeafter-compare.png", size: windowSize, to: dir)
+
         // 23 — grouped by network name: mesh / multiband access points collapsed
         // under one SSID row
         let grouped = demoModel()
