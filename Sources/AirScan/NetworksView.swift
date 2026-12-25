@@ -376,6 +376,7 @@ struct ContentHeader: View {
 
                 RefreshButton(model: model)
                 AutoRefreshMenu(model: model)
+                BeforeAfterButton(model: model)
                 ExportButton(model: model)
             }
         }
