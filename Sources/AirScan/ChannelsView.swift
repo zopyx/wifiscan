@@ -9,8 +9,30 @@ struct ChannelsView: View {
     /// One engine for the toolbar pill and the card: they disagreed when each
     /// computed its own answer (the pill called a DFS channel the quietest).
     private var advice: ChannelAdvice? {
-        let current = model.interface.band == band ? model.interface.channel : nil
-        return ChannelAnalysis.advice(for: model.networks, band: band, currentChannel: current)
+        ChannelAnalysis.advice(for: model.networks, band: band, currentChannel: connectedChannelForBand)
+    }
+
+    /// Channel of the network this Mac is joined to when it is in the selected
+    /// band. The connected AP's own scanned channel wins; the interface channel
+    /// is the fallback when the scan table does not contain that AP.
+    private var connectedChannelForBand: Int? {
+        if let net = model.connectedNetwork, net.band == band, net.channel > 0 {
+            return net.channel
+        }
+        if model.interface.band == band, model.interface.channel > 0 {
+            return model.interface.channel
+        }
+        return nil
+    }
+
+    private var connectedBand: WiFiBand? {
+        if let net = model.connectedNetwork { return net.band }
+        return model.interface.band == .unknown ? nil : model.interface.band
+    }
+
+    private var connectedOnOtherBand: Bool {
+        guard connectedChannelForBand == nil, let connectedBand else { return false }
+        return connectedBand != .unknown && connectedBand != band
     }
 
     var body: some View {
@@ -136,10 +158,17 @@ struct ChannelsView: View {
                     .frame(maxWidth: .infinity)
                     .frame(height: 372)
                 } else {
-                    ChannelChart(bars: bars, band: band)
-                        .frame(height: 372)
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 6)
+                    ChannelChart(
+                        bars: bars,
+                        band: band,
+                        connectedChannel: connectedChannelForBand,
+                        connectedBarID: model.connectedID,
+                        youLabel: t("You"),
+                        onSelectChannel: { channel in selectStrongest(on: channel) }
+                    )
+                    .frame(height: 372)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 6)
                 }
             }
         }
@@ -174,8 +203,10 @@ struct ChannelsView: View {
                             }
                             .frame(maxWidth: .infinity)
                             Text("\(score.channel)")
-                                .scalableFont(8.5, .medium, design: .monospaced)
-                                .foregroundStyle(score.networkCount > 0 ? Palette.textSecondary : Palette.textTertiary.opacity(0.6))
+                                .scalableFont(8.5, score.channel == connectedChannelForBand ? .bold : .medium, design: .monospaced)
+                                .foregroundStyle(score.channel == connectedChannelForBand
+                                                 ? Palette.cyan
+                                                 : (score.networkCount > 0 ? Palette.textSecondary : Palette.textTertiary.opacity(0.6)))
                         }
                     }
                 }
@@ -246,6 +277,8 @@ struct ChannelsView: View {
                         .scalableFont(10.5, .medium)
                         .foregroundStyle(Palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+
+                    comparisonBlock(advice: advice)
                 } else {
                     Text("Nothing to compare in this band.")
                         .scalableFont(10.5, .medium)
@@ -288,6 +321,79 @@ struct ChannelsView: View {
         return advice.detail
     }
 
+    @ViewBuilder
+    private func comparisonBlock(advice: ChannelAdvice) -> some View {
+        if let current = connectedChannelForBand {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t("Compare with my channel"))
+                    .scalableFont(9.5, .semibold)
+                    .foregroundStyle(Palette.textTertiary)
+                Text(comparisonLine(current: current, advice: advice))
+                    .scalableFont(9.5, .medium, design: .monospaced)
+                    .foregroundStyle(Palette.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Palette.wash(0.04))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Palette.cyan.opacity(0.22), lineWidth: 1)
+            )
+        } else if connectedOnOtherBand {
+            Text(t("Connected on another band — switch the band tab to compare."))
+                .scalableFont(10, .medium)
+                .foregroundStyle(Palette.textTertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func comparisonLine(current: Int, advice: ChannelAdvice) -> String {
+        let currentText = "\(t("Your channel")) \(current) · \(overlapSummary(channel: current))"
+        let bestText = "\(t("Channel")) \(advice.channel) · \(overlapSummary(channel: advice.channel))"
+        return "\(currentText)  →  \(bestText)"
+    }
+
+    private func overlapSummary(channel: Int) -> String {
+        let scores = ChannelAnalysis.scores(for: model.networks, band: band)
+        let count = scores.first { $0.channel == channel }?.networkCount ?? overlappingCount(channel: channel)
+        guard count > 0 else { return t("none detected") }
+        let strongest = ChannelAnalysis.strongestOverlap(channel: channel, band: band, networks: model.networks)
+        if let strongest {
+            return "\(count) \(t("overlapping")) · \(t("strongest")) −\(abs(strongest)) dBm"
+        }
+        return "\(count) \(t("overlapping"))"
+    }
+
+    private func overlappingCount(channel: Int) -> Int {
+        let probe = ChannelMath.frequencyMHz(channel: channel, band: band)
+        return model.networks.filter { net in
+            guard net.band == band else { return false }
+            let block = ChannelMath.block(center: net.channel, width: net.widthMHz, band: band)
+            return probe >= block.low && probe <= block.high
+        }.count
+    }
+
+    /// Tapping a channel column jumps to its loudest access point on the
+    /// Networks page so the inspector opens on it. Columns with nothing on
+    /// them are inert.
+    private func selectStrongest(on channel: Int) {
+        let exact = model.networks.filter { $0.band == band && $0.channel == channel }
+        let probe = ChannelMath.frequencyMHz(channel: channel, band: band)
+        let covering = model.networks.filter { net in
+            guard net.band == band else { return false }
+            let block = ChannelMath.block(center: net.channel, width: net.widthMHz, band: band)
+            return probe >= block.low && probe <= block.high
+        }
+        let pool = exact.isEmpty ? covering : exact
+        guard let strongest = pool.max(by: { $0.rssi < $1.rssi }) else { return }
+        model.select(strongest)
+        model.section = .networks
+    }
+
     // MARK: Facts
 
     private var factsCard: some View {
@@ -303,7 +409,9 @@ struct ChannelsView: View {
                     .kerning(0.6)
 
                 factRow(t("Access points"), "\(model.networks.filter { $0.band == band }.count)")
-                factRow(t("Strongest"), strongest.map { "\(t($0.displayName)) · \($0.rssi) dBm" } ?? "—")
+                factRow(t("Strongest"),
+                        strongest.map { "\(t($0.displayName)) · \($0.rssi) dBm" } ?? "—",
+                        badge: strongest?.id == model.connectedID ? t("Connected") : nil)
                 factRow(t("Widest block"), widest.map { "\($0.widthMHz) MHz on ch \($0.channel)" } ?? "—")
                 factRow(t("Open networks"), open > 0 ? "\(open) — unencrypted" : "none")
                 factRow(t("Hidden"), "\(model.networks.filter { $0.band == band && $0.isHidden }.count)")
@@ -311,12 +419,21 @@ struct ChannelsView: View {
         }
     }
 
-    private func factRow(_ label: String, _ value: String) -> some View {
-        HStack(spacing: 8) {
+    private func factRow(_ label: String, _ value: String, badge: String? = nil) -> some View {
+        HStack(spacing: 6) {
             Text(label)
                 .scalableFont(10.5, .medium)
                 .foregroundStyle(Palette.textTertiary)
             Spacer(minLength: 4)
+            if let badge {
+                Text(badge)
+                    .scalableFont(8.5, .bold)
+                    .foregroundStyle(Palette.cyan)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Capsule().fill(Palette.cyan.opacity(0.14)))
+                    .overlay(Capsule().strokeBorder(Palette.cyan.opacity(0.32), lineWidth: 1))
+            }
             Text(value)
                 .scalableFont(10.5, .semibold)
                 .foregroundStyle(Palette.textSecondary)
@@ -331,13 +448,18 @@ struct ChannelsView: View {
 struct ChannelChart: View {
     var bars: [ChannelBar]
     var band: WiFiBand
+    var connectedChannel: Int? = nil
+    var connectedBarID: String? = nil
+    var youLabel: String = "You"
+    var onSelectChannel: ((Int) -> Void)? = nil
 
     private let topRSSI: Double = -28
     private let bottomRSSI: Double = -96
+    private let insets = EdgeInsets(top: 16, leading: 30, bottom: 34, trailing: 10)
 
     var body: some View {
+        GeometryReader { proxy in
         Canvas { context, size in
-            let insets = EdgeInsets(top: 16, leading: 30, bottom: 34, trailing: 10)
             let plotWidth = size.width - insets.leading - insets.trailing
             let plotHeight = size.height - insets.top - insets.bottom
             guard plotWidth > 10, plotHeight > 10 else { return }
@@ -351,6 +473,35 @@ struct ChannelChart: View {
                 let clamped = min(topRSSI, max(bottomRSSI, Double(rssi)))
                 let fraction = (clamped - bottomRSSI) / (topRSSI - bottomRSSI)
                 return insets.top + CGFloat(1 - fraction) * plotHeight
+            }
+
+            // Connected channel column: tint behind everything, outline above bars
+            var connectedColumn: CGRect?
+            if let connectedChannel {
+                let f = ChannelMath.frequencyMHz(channel: connectedChannel, band: band)
+                if f >= window.lowerBound, f <= window.upperBound {
+                    let halfMHz: Double = band == .band24 ? 2.5 : 10
+                    let left = x(max(window.lowerBound, f - halfMHz))
+                    let right = x(min(window.upperBound, f + halfMHz))
+                    let rect = CGRect(x: left, y: insets.top, width: max(2, right - left), height: plotHeight)
+                    connectedColumn = rect
+                    let columnPath = Path(roundedRect: rect, cornerRadius: 3, style: .continuous)
+                    context.fill(columnPath, with: .color(Palette.cyan.opacity(0.10)))
+
+                    let centerX = x(f)
+                    let pillWidth = CGFloat(youLabel.count) * 5.2 + 9
+                    let pillRect = CGRect(x: centerX - pillWidth / 2, y: insets.top - 14, width: pillWidth, height: 12)
+                    let pill = Path(roundedRect: pillRect, cornerRadius: 4, style: .continuous)
+                    context.fill(pill, with: .color(Palette.cyan.opacity(0.20)))
+                    context.stroke(pill, with: .color(Palette.cyan.opacity(0.58)), lineWidth: 0.8)
+                    context.draw(
+                        Text(youLabel)
+                            .font(.mono(8, .bold))
+                            .foregroundColor(Palette.cyan),
+                        at: CGPoint(x: centerX, y: pillRect.midY),
+                        anchor: .center
+                    )
+                }
             }
 
             // Horizontal grid + dBm labels
@@ -402,6 +553,9 @@ struct ChannelChart: View {
                     endPoint: CGPoint(x: 0, y: rect.maxY)
                 ))
                 context.stroke(rounded, with: .color(color.opacity(0.55)), lineWidth: 0.8)
+                if let connectedBarID, bar.id == connectedBarID {
+                    context.stroke(rounded, with: .color(Palette.cyan.opacity(0.95)), lineWidth: 1.6)
+                }
 
                 // SSID inside the bar when there is room
                 if width > 46 {
@@ -433,11 +587,48 @@ struct ChannelChart: View {
                 }
             }
 
+            // Outline the connected channel column above the bars
+            if let connectedColumn {
+                let outline = Path(roundedRect: connectedColumn, cornerRadius: 3, style: .continuous)
+                context.stroke(outline, with: .color(Palette.cyan.opacity(0.55)), lineWidth: 1)
+            }
+
             // Axis baseline
             var base = Path()
             base.move(to: CGPoint(x: insets.leading, y: insets.top + plotHeight))
             base.addLine(to: CGPoint(x: size.width - insets.trailing, y: insets.top + plotHeight))
             context.stroke(base, with: .color(Palette.wash(0.12)), lineWidth: 1)
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            SpatialTapGesture()
+                .onEnded { value in
+                    guard let onSelectChannel,
+                          let channel = channel(at: value.location, size: proxy.size) else { return }
+                    onSelectChannel(channel)
+                }
+        )
+        }
+    }
+
+    /// Nearest primary channel to a tap location inside the plot area.
+    private func channel(at point: CGPoint, size: CGSize) -> Int? {
+        let plotWidth = size.width - insets.leading - insets.trailing
+        guard plotWidth > 10,
+              point.x >= insets.leading,
+              point.x <= size.width - insets.trailing else { return nil }
+        let window = frequencyWindow()
+        let span = window.upperBound - window.lowerBound
+        guard span > 0 else { return nil }
+        let fraction = Double((point.x - insets.leading) / plotWidth)
+        let f = window.lowerBound + fraction * span
+        let channels = ChannelAnalysis.primariesInBand(band).filter {
+            let cf = ChannelMath.frequencyMHz(channel: $0, band: band)
+            return cf >= window.lowerBound && cf <= window.upperBound
+        }
+        return channels.min { a, b in
+            abs(ChannelMath.frequencyMHz(channel: a, band: band) - f)
+                < abs(ChannelMath.frequencyMHz(channel: b, band: band) - f)
         }
     }
 
