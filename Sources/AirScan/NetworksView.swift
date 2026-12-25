@@ -1459,6 +1459,7 @@ struct NetworkRow: View {
 
 struct PermissionBanner: View {
     var model: AppModel
+    @State private var showLocationExplainer = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1476,11 +1477,16 @@ struct PermissionBanner: View {
             Spacer(minLength: 0)
             Button(t("Try with sample data")) { model.enableDemoMode() }
                 .buttonStyle(GhostButtonStyle(tint: Palette.cyan, horizontal: 9, vertical: 4))
-            Button(t("Open Settings")) { openLocationSettings() }
-                .buttonStyle(GhostButtonStyle(tint: Palette.amber, horizontal: 9, vertical: 4))
-            Button(t("Request")) { model.requestLocationAccess() }
-                .buttonStyle(AccentButtonStyle(compact: true))
+            if model.location == .denied {
+                Button(t("Open Settings")) { openLocationSettings() }
+                    .buttonStyle(GhostButtonStyle(tint: Palette.amber, horizontal: 9, vertical: 4))
+            }
+            if model.location == .notDetermined || model.location == .unknown {
+                Button(t("Request")) { showLocationExplainer = true }
+                    .buttonStyle(AccentButtonStyle(compact: true))
+            }
         }
+        .sheet(isPresented: $showLocationExplainer) { locationExplainer }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(
@@ -1491,6 +1497,32 @@ struct PermissionBanner: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Palette.amber.opacity(0.25), lineWidth: 1)
         )
+    }
+
+    private var locationExplainer: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(t("Allow Location access?"))
+                .scalableFont(16, .bold, design: .rounded)
+                .foregroundStyle(Palette.text)
+            Text(t("macOS only reveals Wi-Fi network names to apps with Location permission. Wifi AirScan never reads coordinates. Without the permission every radio value still shows — just without the SSIDs."))
+                .scalableFont(12, .medium)
+                .foregroundStyle(Palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Spacer()
+                Button(t("Not now")) { showLocationExplainer = false }
+                    .buttonStyle(GhostButtonStyle(tint: Palette.textSecondary))
+                Button(t("Continue")) {
+                    showLocationExplainer = false
+                    model.requestLocationAccess()
+                }
+                .buttonStyle(AccentButtonStyle(compact: true))
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(22)
+        .frame(width: 440)
+        .background(Palette.inkRaised)
     }
 
     private func openLocationSettings() {

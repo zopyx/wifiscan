@@ -5,8 +5,13 @@ import AirScanCore
 // MARK: - Inspector
 
 /// Right-hand detail panel. Fixed 306 pt wide, dark, own subtle surface.
+private enum HistoryWindow { case all, recent }
+
 struct InspectorView: View {
     var model: AppModel
+    @State private var historyWindow: HistoryWindow = .all
+    @State private var showHistoryData = false
+
 
     private var network: WiFiNetwork? { model.selected }
 
@@ -156,11 +161,11 @@ struct InspectorView: View {
 
     private var lastSeenText: String {
         let date = model.lastSelectedLastSeen ?? Date()
-        return Self.timeFormatter.string(from: date)
+        return Self.stampFormatter.string(from: date)
     }
 
     @MainActor
-    private static let timeFormatter: DateFormatter = {
+    private static let stampFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         return formatter
@@ -296,6 +301,52 @@ struct InspectorView: View {
         }
     }
 
+    private func shownSamples(_ samples: [SignalSample]) -> [SignalSample] {
+        guard historyWindow == .recent, let last = samples.map(\.time).max() else { return samples }
+        let cutoff = last.addingTimeInterval(-120)
+        let filtered = samples.filter { $0.time >= cutoff }
+        return filtered.count >= 2 ? filtered : samples
+    }
+
+    /// Keyboard- and VoiceOver-readable view of the same samples the sparkline draws.
+    private func historyDataTable(_ samples: [SignalSample]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(samples.reversed()) { sample in
+                    HStack(spacing: 8) {
+                        Text(Self.stampFormatter.string(from: sample.time))
+                        Text("\(sample.rssi) dBm")
+                            .foregroundStyle(Palette.signalColor(sample.rssi))
+                        Spacer(minLength: 0)
+                        if sample.noise < 0 {
+                            Text("noise \(sample.noise)")
+                                .foregroundStyle(Palette.textTertiary)
+                        }
+                    }
+                    .scalableFont(9.5, .medium, design: .monospaced)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func miniChip(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .scalableFont(9, .semibold)
+                .foregroundStyle(selected ? Palette.ink : Palette.textSecondary)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    Capsule().fill(selected ? Palette.cyan : Palette.wash(0.06))
+                )
+                .overlay(Capsule().strokeBorder(selected ? Palette.wash(0.25) : Palette.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
     private func historyCard(_ network: WiFiNetwork) -> some View {
         let samples = model.history.samples(for: network.id)
 
@@ -314,8 +365,29 @@ struct InspectorView: View {
                 }
 
                 if samples.count >= 2 {
-                    InspectorSparkline(samples: samples)
-                        .frame(height: 86)
+                    let shown = shownSamples(samples)
+                    HStack(spacing: 6) {
+                        miniChip(t("All"), selected: historyWindow == .all) { historyWindow = .all }
+                        miniChip(t("Last 2 min"), selected: historyWindow == .recent) { historyWindow = .recent }
+                        Spacer(minLength: 0)
+                        miniChip(showHistoryData ? t("Show chart") : t("Show data"), selected: showHistoryData) {
+                            showHistoryData.toggle()
+                        }
+                    }
+                    if showHistoryData {
+                        historyDataTable(shown)
+                            .frame(height: 86)
+                    } else {
+                        InspectorSparkline(samples: shown)
+                            .frame(height: 86)
+                        HStack {
+                            Text(Self.stampFormatter.string(from: shown.first?.time ?? Date()))
+                            Spacer()
+                            Text(Self.stampFormatter.string(from: shown.last?.time ?? Date()))
+                        }
+                        .scalableFont(8.5, .medium, design: .monospaced)
+                        .foregroundStyle(Palette.textTertiary)
+                    }
 
                     if let record = model.history.record(for: network.id) {
                         if let summary = SignalSummary.summarize(record.samples) {
