@@ -209,6 +209,11 @@ final class AppModel {
     private var channelWatch = ChannelWatch()
     var autoRefresh: AutoRefresh = .off
     var section: AppSection = .networks
+    /// Speed-test state survives page changes: last result, chosen options
+    /// (including the selected server) and whether a run was cut short by leaving.
+    var speedResult: SpeedTestResult?
+    var speedOptions = SpeedTestOptions()
+    var speedInterrupted = false
     var inspectorVisible = true
     var toast: String?
     var scanCount = 0
