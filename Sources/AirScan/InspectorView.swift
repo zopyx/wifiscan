@@ -115,10 +115,56 @@ struct InspectorView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 208)
+
+            if let name = model.lastSelectedName {
+                lastSeenNote(name: name)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, 18)
     }
+
+    /// Explains why the inspector emptied out after a scan: the selected
+    /// access point was not in the last sweep.
+    private func lastSeenNote(name: String) -> some View {
+        VStack(spacing: 2) {
+            Text(t("Not seen in the last scan"))
+                .scalableFont(10.5, .semibold)
+                .foregroundStyle(Palette.textSecondary)
+            Text(name)
+                .scalableFont(11.5, .semibold)
+                .foregroundStyle(Palette.text)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text("\(t("last seen")) \(lastSeenText)")
+                .scalableFont(9.5, .medium, design: .monospaced)
+                .foregroundStyle(Palette.textTertiary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .frame(maxWidth: 220)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Palette.wash(0.045))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Palette.hairlineSoft, lineWidth: 1)
+        )
+    }
+
+    private var lastSeenText: String {
+        let date = model.lastSelectedLastSeen ?? Date()
+        return Self.timeFormatter.string(from: date)
+    }
+
+    @MainActor
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
 
     // MARK: Identity
 

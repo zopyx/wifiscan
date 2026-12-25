@@ -214,6 +214,13 @@ final class AppModel {
     var speedResult: SpeedTestResult?
     var speedOptions = SpeedTestOptions()
     var speedInterrupted = false
+    /// Networks page: collapse access points of the same SSID into one group row.
+    var groupByName = false
+    /// Name of the last selected network, kept so the inspector can explain
+    /// that it dropped out of the scan instead of showing a blank panel.
+    var lastSelectedName: String?
+    /// When that network was last seen (history timestamp or the moment it dropped out).
+    var lastSelectedLastSeen: Date?
     var inspectorVisible = true
     var toast: String?
     var scanCount = 0
@@ -352,6 +359,10 @@ final class AppModel {
     }
 
     private func apply(_ result: ScanResult) {
+        // Resolve the selection against the old scan before it is replaced, so
+        // the inspector can still name the network that has just dropped out.
+        let previousSelection = selected
+        let previousLastSeen = selectedID.flatMap { history.record(for: $0)?.lastSeen }
         networks = result.networks
         interface = result.interface ?? .empty
         namesRedacted = result.namesRedacted
@@ -362,6 +373,10 @@ final class AppModel {
         history.prune(keeping: Set(result.networks.map(\.id)))
         history.save()
         if let selectedID, !networks.contains(where: { $0.id == selectedID }) {
+            if let previousSelection {
+                lastSelectedName = previousSelection.displayName
+            }
+            lastSelectedLastSeen = previousLastSeen ?? lastScan ?? Date()
             self.selectedID = nil
         }
         state = .ready
@@ -390,6 +405,8 @@ final class AppModel {
 
     func select(_ network: WiFiNetwork) {
         selectedID = network.id
+        lastSelectedName = network.displayName
+        lastSelectedLastSeen = history.record(for: network.id)?.lastSeen ?? Date()
         inspectorVisible = true
     }
 
