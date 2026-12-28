@@ -32,7 +32,8 @@ struct SpeedTestView: View {
          showsOptions: Bool = false,
          showsServerMenu: Bool = false,
          previewMLabServers: [MLabServer] = [],
-         model: AppModel? = nil) {
+         model: AppModel? = nil,
+         previewRunning: SpeedTestUpdate? = nil) {
         self.preview = preview
         self.previewUpdates = previewUpdates
         self.model = model
@@ -42,6 +43,10 @@ struct SpeedTestView: View {
         _showOptions = State(initialValue: showsOptions)
         _picker = State(initialValue: showsServerMenu ? .server : nil)
         _mlabServers = State(initialValue: previewMLabServers)
+        if let previewRunning {
+            _current = State(initialValue: previewRunning)
+            _running = State(initialValue: true)
+        }
     }
 
     private var shownResult: SpeedTestResult? { preview ?? result }
@@ -72,8 +77,11 @@ struct SpeedTestView: View {
     }
 
     private var gaugeScale: Double {
-        let needed = max(peakValue, 10) * 1.15
-        for candidate in [25.0, 50, 100, 250, 500, 1000, 2000, 5000, 10000] where candidate >= needed {
+        // Dense steps and a small headroom keep the scale from doubling the moment
+        // the peak crosses a bracket, which made the needle jump mid-run.
+        let needed = max(peakValue, 10) * 1.08
+        for candidate in [25.0, 40, 50, 75, 100, 150, 200, 300, 400, 500,
+                          750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000] where candidate >= needed {
             return candidate
         }
         return 10000
@@ -98,6 +106,7 @@ struct SpeedTestView: View {
                     // VStack paints in declaration order: without this the gauge and
                     // the stat cards are drawn over the provider menu.
                     .zIndex(2)
+                if running { progressBar }
                 HStack(alignment: .top, spacing: 20) {
                     gauge
                     metrics
@@ -122,6 +131,49 @@ struct SpeedTestView: View {
         .onChange(of: options) { _, updated in
             model?.speedOptions = updated
         }
+    }
+
+    // MARK: Progress
+
+    private var progressPhaseTitle: String {
+        switch current.stage {
+        case .download: return t("Download")
+        case .upload: return t("Upload")
+        case .latency: return t("Latency")
+        default: return t("Connecting")
+        }
+    }
+
+    /// Prominent phase progress directly under the header while a test runs.
+    /// Replaces the tiny "x.x of y s" line that sat at the bottom of the gauge.
+    private var progressBar: some View {
+        let fraction = min(1, max(0, current.fraction))
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                Text(progressPhaseTitle)
+                    .scalableFont(11, .semibold)
+                    .foregroundStyle(Palette.text)
+                Spacer(minLength: 0)
+                if current.duration > 0 {
+                    Text(progressText)
+                        .scalableFont(10.5, .medium, design: .monospaced)
+                        .foregroundStyle(Palette.textTertiary)
+                }
+            }
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Palette.wash(0.08))
+                    Capsule()
+                        .fill(LinearGradient(colors: [Palette.cyan, Palette.violet],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: max(8, geo.size.width * CGFloat(fraction)))
+                }
+            }
+            .frame(height: 9)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(progressPhaseTitle) \(Int(fraction * 100)) %")
     }
 
     // MARK: Header
@@ -309,7 +361,7 @@ struct SpeedTestView: View {
                    progress: shownStage == .download || shownStage == .upload ? current.fraction : 0,
                    phase: shownStage)
             .frame(width: 330, height: 268)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: needleValue)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: needleValue)
     }
 
     // MARK: Primary action
@@ -685,8 +737,8 @@ struct SpeedTestView: View {
         case .idle: return t("Ready")
         case .connecting: return "Contacting \(options.backend.name)…"
         case .latency: return t("Measuring latency…")
-        case .download: return "Download · \(progressText)"
-        case .upload: return "Upload · \(progressText)"
+        case .download: return t("Download")
+        case .upload: return t("Upload")
         case .finished: return t("Done")
         }
     }

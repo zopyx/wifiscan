@@ -423,6 +423,34 @@ final class SpeedTestTests: XCTestCase {
         XCTAssertEqual(link.probeCallCount, 5)
     }
 
+    /// A short spike must not throw the needle around: with the current defaults
+    /// (1.5 s window, 0.18 smoothing) one wild sample moves the smoothed value far
+    /// less than it moves the instantaneous one.
+    func testSmoothingDampsSpikes() {
+        var sampler = RateSampler()
+        var elapsed = 0.0
+        var bytes: Int64 = 0
+        // Steady 100 Mbps for three seconds.
+        while elapsed < 3.0 {
+            elapsed += 0.1
+            bytes = Int64(elapsed * 100_000_000 / 8)
+            _ = sampler.record(totalBytes: bytes, at: elapsed)
+        }
+        let steadySmoothed = sampler.record(totalBytes: bytes, at: elapsed + 0.01).smoothed
+        // One 0.1 s burst at ~800 Mbps on top.
+        bytes += Int64(0.1 * 800_000_000 / 8)
+        elapsed += 0.11
+        let spike = sampler.record(totalBytes: bytes, at: elapsed)
+        // The 1.5 s window already softens the burst in the instant value; the
+        // smoothed needle moves only a fraction of even that.
+        XCTAssertGreaterThan(spike.instant, 130, "the burst shows in the windowed rate")
+        XCTAssertLessThan(abs(spike.smoothed - steadySmoothed), 30,
+                          "the needle must stay close to the sustained rate")
+        XCTAssertEqual(SpeedTestOptions().window, 1.5)
+        XCTAssertEqual(SpeedTestOptions().smoothing, 0.18)
+        XCTAssertEqual(SpeedTestOptions().warmupSeconds, 1.0)
+    }
+
     func testSilentLinkIsAnErrorNotAZero() async {
         let link = FakeLink(ticks: 0)
         do {

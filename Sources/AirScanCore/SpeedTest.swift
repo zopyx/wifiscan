@@ -136,6 +136,9 @@ public struct SpeedTestOptions: Sendable, Equatable {
     public var window: Double
     /// Exponential smoothing factor for the needle.
     public var smoothing: Double
+    /// Initial seconds of a direction excluded from the reported average: TCP slow
+    /// start is ramp-up, not the sustained rate the line delivers.
+    public var warmupSeconds: Double
     public var downloadChunkBytes: Int
     public var uploadChunkBytes: Int
 
@@ -147,8 +150,9 @@ public struct SpeedTestOptions: Sendable, Equatable {
                 latencyProbes: Int = 5,
                 loadProbeInterval: Double = 0.5,
                 sampleInterval: Double = 0.1,
-                window: Double = 0.5,
-                smoothing: Double = 0.35,
+                window: Double = 1.5,
+                smoothing: Double = 0.18,
+                warmupSeconds: Double = 1.0,
                 downloadChunkBytes: Int = 50_000_000,
                 uploadChunkBytes: Int = 8_000_000) {
         self.backend = backend
@@ -161,6 +165,7 @@ public struct SpeedTestOptions: Sendable, Equatable {
         self.sampleInterval = sampleInterval
         self.window = window
         self.smoothing = smoothing
+        self.warmupSeconds = warmupSeconds
         self.downloadChunkBytes = downloadChunkBytes
         self.uploadChunkBytes = uploadChunkBytes
     }
@@ -349,7 +354,7 @@ public struct RateSampler: Sendable, Equatable {
     public private(set) var peak: Double = 0
     public private(set) var totalBytes: Int64 = 0
 
-    public init(window: Double = 0.5, smoothing: Double = 0.35) {
+    public init(window: Double = 1.5, smoothing: Double = 0.18) {
         self.window = max(0.05, window)
         self.smoothing = min(1, max(0.01, smoothing))
     }
@@ -751,6 +756,9 @@ public struct SpeedTestEngine: Sendable {
         var sampler = RateSampler(window: options.window, smoothing: options.smoothing)
         _ = sampler.record(totalBytes: 0, at: started)
         var samples: [Double] = []
+        var steadySamples: [Double] = []
+        var warmupAt: Double?
+        var warmupBytes: Int64 = 0
         var failure: Error?
 
         while clock() < deadline {
@@ -758,6 +766,11 @@ public struct SpeedTestEngine: Sendable {
             let now = clock()
             let reading = sampler.record(totalBytes: tally.bytes, at: now)
             samples.append(reading.instant)
+            if warmupAt == nil, now - started >= options.warmupSeconds {
+                warmupAt = now
+                warmupBytes = tally.bytes
+            }
+            if warmupAt != nil { steadySamples.append(reading.instant) }
 
             var update = Self.update(stage: stage, elapsed: now - started, duration: options.duration,
                                      loadedLatencyMs: watch.medianMs, idleLatencyMs: idleLatencyMs)
@@ -784,11 +797,20 @@ public struct SpeedTestEngine: Sendable {
         if let failure, tally.bytes == 0 { throw failure }
 
         let elapsed = max(0.001, clock() - started)
-        return PhaseSummary(average: SpeedMath.mbps(bytes: tally.bytes, seconds: elapsed),
+        // Sustained rate: bytes since the warmup mark over the time since then, so
+        // slow start does not drag the reported figure below what the line holds.
+        let sustained: Double
+        if let warmupAt, elapsed - warmupAt >= 0.5, tally.bytes > warmupBytes {
+            sustained = SpeedMath.mbps(bytes: tally.bytes - warmupBytes, seconds: elapsed - warmupAt)
+        } else {
+            sustained = SpeedMath.mbps(bytes: tally.bytes, seconds: elapsed)
+        }
+        let stabilityInput = steadySamples.count > 1 ? steadySamples : samples
+        return PhaseSummary(average: sustained,
                             peak: (sampler.peak * 10).rounded() / 10,
                             bytes: tally.bytes,
                             loadedMs: watch.medianMs,
-                            stability: SpeedMath.stability(samples))
+                            stability: SpeedMath.stability(stabilityInput))
     }
 
     // MARK: Workers

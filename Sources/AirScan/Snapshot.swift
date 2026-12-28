@@ -171,6 +171,14 @@ enum Snapshot {
         speed.speedTestPreviewUpdates = SpeedTestResult.sampleUpdates
         render(RootView(model: speed), name: "13-speedtest.png", size: windowSize, to: dir)
 
+        // 13a — mid-download: the prominent progress bar under the header
+        let runningUpdate = SpeedTestUpdate(stage: .download, elapsed: 4.2, duration: 10,
+                                            instantMbps: 212.4, smoothedMbps: 188.6,
+                                            averageMbps: 171.2, peakMbps: 226.0,
+                                            loadedLatencyMs: 34, idleLatencyMs: 11, bytes: 96_000_000)
+        render(SpeedTestView(previewRunning: runningUpdate), name: "13a-speedtest-running.png",
+               size: CGSize(width: 1120, height: 780), to: dir)
+
         // 13b — the same page with the options drawer open
         let speedOptions = demoModel()
         speedOptions.section = .speedTest
