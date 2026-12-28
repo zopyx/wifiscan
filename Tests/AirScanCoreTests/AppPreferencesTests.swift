@@ -46,6 +46,13 @@ final class VendorRegistryTests: XCTestCase {
         XCTAssertGreaterThan(VendorLookup.registryCount, 35_000)
     }
 
+    func testSpeedGaugeScaleDefaultAndTitles() {
+        XCTAssertEqual(SpeedGaugeScale.default, .gigabit)
+        XCTAssertEqual(SpeedGaugeScale.default.mbps, 1000)
+        XCTAssertEqual(SpeedGaugeScale.allCases.map(\.title),
+                       ["100 Mbps", "250 Mbps", "500 Mbps", "1 Gbps", "2 Gbps", "5 Gbps", "10 Gbps"])
+    }
+
     func testCuratedNamesWinOverTheRawRegistry() {
         XCTAssertEqual(VendorLookup.vendor(for: "3C:3E:5F:1A:44:20"), "AVM (FRITZ!Box)")
     }
