@@ -1,6 +1,18 @@
 import SwiftUI
 import AirScanCore
 
+/// Number with the user's decimal separator (comma in German) and no grouping,
+/// for speeds and latencies on the speed test page and its dial.
+private func speedNumber(_ value: Double, digits: Int) -> String {
+    let formatter = NumberFormatter()
+    formatter.locale = Locale.current
+    formatter.numberStyle = .decimal
+    formatter.minimumFractionDigits = digits
+    formatter.maximumFractionDigits = digits
+    formatter.usesGroupingSeparator = false
+    return formatter.string(from: NSNumber(value: value)) ?? String(format: "%.\(digits)f", value)
+}
+
 /// Speed test page: a sampling engine in the background, a needle and a live chart
 /// in front, plus the options that actually change what is measured — server,
 /// duration, parallel streams and direction.
@@ -551,7 +563,7 @@ struct SpeedTestView: View {
                 Spacer()
                 Text(points.isEmpty
                      ? t("No readings yet")
-                     : "\(t("Peak")) \(String(format: "%.1f", points.map(\.smoothedMbps).max() ?? 0)) Mbps")
+                     : "\(t("Peak")) \(speedNumber(points.map(\.smoothedMbps).max() ?? 0, digits: 1)) Mbps")
                     .scalableFont(9.5, .semibold, design: .monospaced)
                     .foregroundStyle(Palette.textTertiary)
             }
@@ -739,11 +751,11 @@ struct SpeedTestView: View {
     }
 
     private var progressText: String {
-        String(format: "%.1f of %.0f s", current.elapsed, current.duration)
+        "\(speedNumber(current.elapsed, digits: 1)) of \(speedNumber(current.duration, digits: 0)) s"
     }
 
     private func format(_ value: Double) -> String {
-        value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
+        speedNumber(value, digits: value >= 100 ? 0 : 1)
     }
 
     // MARK: Actions
@@ -1019,16 +1031,16 @@ struct TachoGauge: View {
     }
 
     private var displayValue: String {
-        value >= 100 ? String(format: "%.0f", value) : String(format: "%.1f", value)
+        speedNumber(value, digits: value >= 100 ? 0 : 1)
     }
 
     private func scaleLabel(_ number: Double) -> String {
-        guard number >= 1000 else { return String(format: "%.0f", number) }
+        guard number >= 1000 else { return speedNumber(number, digits: 0) }
         let thousands = number / 1000
         if thousands == thousands.rounded() {
-            return String(format: "%.0fk", thousands)
+            return speedNumber(thousands, digits: 0) + "k"
         }
-        return String(format: "%.1fk", thousands)
+        return speedNumber(thousands, digits: 1) + "k"
     }
 }
 
