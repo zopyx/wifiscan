@@ -587,10 +587,10 @@ final class AppModel {
         }
         do {
             try csv.write(to: target, atomically: true, encoding: .utf8)
-            showToast("Exported \(rows.count) networks with names and BSSIDs redacted")
+            showToast(String(format: t("Exported %@ %@ with names and BSSIDs redacted"), "\(rows.count)", rows.count == 1 ? t("network") : t("networks")))
             return target
         } catch {
-            showToast("Export failed: \(error.localizedDescription)")
+            showToast(String(format: t("Export failed: %@"), error.localizedDescription))
             return nil
         }
     }
@@ -673,10 +673,10 @@ final class AppModel {
         }
         do {
             try csv.write(to: target, atomically: true, encoding: .utf8)
-            showToast("Exported \(rows.count) networks to \(target.lastPathComponent)")
+            showToast(String(format: t("Exported %@ %@ to %@"), "\(rows.count)", rows.count == 1 ? t("network") : t("networks"), target.lastPathComponent))
             return target
         } catch {
-            showToast("Export failed: \(error.localizedDescription)")
+            showToast(String(format: t("Export failed: %@"), error.localizedDescription))
             return nil
         }
     }
@@ -699,10 +699,10 @@ final class AppModel {
         }
         do {
             try csv.write(to: target, atomically: true, encoding: .utf8)
-            showToast("Exported history for \(history.records.count) networks")
+            showToast(String(format: t("Exported history for %@ %@"), "\(history.records.count)", history.records.count == 1 ? t("network") : t("networks")))
             return target
         } catch {
-            showToast("Export failed: \(error.localizedDescription)")
+            showToast(String(format: t("Export failed: %@"), error.localizedDescription))
             return nil
         }
     }
@@ -729,16 +729,16 @@ final class AppModel {
             panel.nameFieldStringValue = "AirScan-speedtest-history.csv"
             panel.allowedContentTypes = [.commaSeparatedText]
             panel.title = t("Export Speedtest History…")
-            panel.message = t("\(speedHistory.entries.count) recorded speed tests")
+            panel.message = String(format: t("%@ recorded %@"), "\(speedHistory.entries.count)", speedHistory.entries.count == 1 ? t("speed test") : t("speed tests"))
             guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
             target = chosen
         }
         do {
             try csv.write(to: target, atomically: true, encoding: .utf8)
-            showToast(t("Exported \(speedHistory.entries.count) speed tests"))
+            showToast(String(format: t("Exported %@ %@"), "\(speedHistory.entries.count)", speedHistory.entries.count == 1 ? t("speed test") : t("speed tests")))
             return target
         } catch {
-            showToast("Export failed: \(error.localizedDescription)")
+            showToast(String(format: t("Export failed: %@"), error.localizedDescription))
             return nil
         }
     }
@@ -748,7 +748,7 @@ final class AppModel {
         let csv = CSVExporter.string(for: rows, history: history)
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(csv, forType: .string)
-        showToast("Copied \(rows.count) networks to the clipboard")
+        showToast(String(format: t("Copied %@ %@ to the clipboard"), "\(rows.count)", rows.count == 1 ? t("network") : t("networks")))
     }
 
     /// Removes the stored signal history after an explicit confirmation.
@@ -833,7 +833,7 @@ final class AppModel {
             showToast(t("Exported redacted Before & After summary"))
             return target
         } catch {
-            showToast("Export failed: \(error.localizedDescription)")
+            showToast(String(format: t("Export failed: %@"), error.localizedDescription))
             return nil
         }
     }

@@ -240,6 +240,14 @@ enum Snapshot {
         render(RootView(model: lightChannels), name: "15c-channels-light.png", size: windowSize, to: dir,
                background: Color(red: 0.965, green: 0.973, blue: 0.984), scheme: .light)
 
+        // 25 — keyboard shortcuts overview (⌘/)
+        render(ShortcutsView(), name: "25-shortcuts.png", size: ShortcutsView.panelSize, to: dir)
+
+        // 26 — What's new sheet after an update
+        let whatsNewModel = demoModel()
+        render(WhatsNewView(model: whatsNewModel), name: "26-whatsnew.png",
+               size: CGSize(width: 420, height: 470), to: dir)
+
         // 24 — Before & After: empty state, comparison, and the empty-state page
         let baEmpty = demoModel()
         baEmpty.section = .after

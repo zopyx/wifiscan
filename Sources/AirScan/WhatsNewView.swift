@@ -94,7 +94,7 @@ struct WhatsNewView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(t("What's new in \(version)"))
+                Text(String(format: t("What's new in %@"), version))
                     .scalableFont(17, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
                 Text(AppInfo.name)

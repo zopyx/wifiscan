@@ -797,7 +797,7 @@ struct SpeedTestView: View {
             VStack(alignment: .trailing, spacing: 2) {
                 HStack(spacing: 5) {
                     Image(systemName: "lock.shield").scalableFont(10, .bold)
-                    Text(t("Only the selected server is contacted, and only while the test runs. Nothing is stored."))
+                    Text(t("Only the selected server is contacted, and only while the test runs. Results are kept on this Mac."))
                         .scalableFont(10, .medium, design: .monospaced)
                 }
                 if options.backend.kind == .ndt7 {
