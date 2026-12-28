@@ -220,6 +220,8 @@ final class AppModel {
     var speedResult: SpeedTestResult?
     var speedOptions = SpeedTestOptions()
     var speedInterrupted = false
+    /// Finished speed tests, newest first, persisted as JSON.
+    var speedHistory = SpeedTestHistory()
     /// Networks page: collapse access points of the same SSID into one group row.
     var groupByName = false
     /// Name of the last selected network, kept so the inspector can explain
@@ -334,6 +336,7 @@ final class AppModel {
     func bootstrap() async {
         loadPreferences()
         history = SignalHistory.load()
+        speedHistory = SpeedTestHistory.load()
         baseline = SurveyBaseline.load()
         permission.observe { [weak self] status in
             let access = LocationPermission.map(status)
@@ -678,6 +681,42 @@ final class AppModel {
         }
     }
 
+    // MARK: Speedtest history
+
+    /// Appends a finished test and persists it. A result already at the front —
+    /// the same run reported twice by a repeated `.finished` event — is ignored.
+    func recordSpeedTest(_ result: SpeedTestResult) {
+        if let latest = speedHistory.entries.first, latest.measuredAt == result.measuredAt { return }
+        speedHistory = speedHistory.appending(result)
+        speedHistory.save()
+    }
+
+    /// Every stored speed test as CSV.
+    @discardableResult
+    func exportSpeedHistory(to url: URL? = nil) -> URL? {
+        let csv = speedHistory.csv()
+        let target: URL
+        if let url {
+            target = url
+        } else {
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = "AirScan-speedtest-history.csv"
+            panel.allowedContentTypes = [.commaSeparatedText]
+            panel.title = t("Export Speedtest History…")
+            panel.message = t("\(speedHistory.entries.count) recorded speed tests")
+            guard panel.runModal() == .OK, let chosen = panel.url else { return nil }
+            target = chosen
+        }
+        do {
+            try csv.write(to: target, atomically: true, encoding: .utf8)
+            showToast(t("Exported \(speedHistory.entries.count) speed tests"))
+            return target
+        } catch {
+            showToast("Export failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     func copySummary() {
         let rows = filter.apply(to: networks)
         let csv = CSVExporter.string(for: rows, history: history)
@@ -817,6 +856,7 @@ final class AppModel {
 
     func persistNow() {
         history.save()
+        speedHistory.save()
         baseline?.save()
         savePreferences()
     }

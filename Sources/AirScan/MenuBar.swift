@@ -89,6 +89,12 @@ struct MenuBarPanel: View {
                 model.section = .networks
             }
 
+            Button(t("Open Speedtest")) {
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.windows.first(where: { $0.canBecomeMain })?.makeKeyAndOrderFront(nil)
+                model.section = .speedTest
+            }
+
             Divider()
 
             Button(t("Quit")) {

@@ -100,7 +100,7 @@ public extension SpeedTestBackend {
 
 // MARK: - Options
 
-public enum SpeedTestDirection: String, Sendable, CaseIterable, Identifiable {
+public enum SpeedTestDirection: String, Sendable, CaseIterable, Identifiable, Codable {
     case both
     case downloadOnly
     case uploadOnly
@@ -236,7 +236,7 @@ public struct SpeedTestUpdate: Sendable, Equatable {
                                              loadedLatencyMs: nil, idleLatencyMs: nil, bytes: 0)
 }
 
-public struct SpeedTestResult: Sendable, Equatable {
+public struct SpeedTestResult: Sendable, Equatable, Codable {
     public var server: SpeedTestServer
     public var backendID: String
     public var direction: SpeedTestDirection
@@ -296,7 +296,7 @@ public struct SpeedTestResult: Sendable, Equatable {
     }
 }
 
-public struct SpeedTestServer: Sendable, Equatable, Hashable {
+public struct SpeedTestServer: Sendable, Equatable, Hashable, Codable {
     public var name: String
     public var location: String
     public var colo: String?
