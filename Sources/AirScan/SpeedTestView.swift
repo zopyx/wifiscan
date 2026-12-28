@@ -358,9 +358,8 @@ struct SpeedTestView: View {
                    peak: peakValue,
                    scale: gaugeScale,
                    label: gaugeLabel,
-                   progress: shownStage == .download || shownStage == .upload ? current.fraction : 0,
-                   phase: shownStage)
-            .frame(width: 330, height: 268)
+                   upload: shownStage == .upload)
+            .frame(width: 352, height: 292)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: needleValue)
     }
 
@@ -857,17 +856,16 @@ struct TachoGauge: View {
     var peak: Double
     var scale: Double
     var label: String
-    /// 0…1 of the current phase, drawn as a thin ring outside the arc.
-    var progress: Double = 0
-    var phase: SpeedTestStage = .idle
+    var upload: Bool = false
 
-    private var fraction: Double {
-        guard scale > 0 else { return 0 }
-        return min(1, max(0, value / scale))
-    }
+    private var fraction: Double { scale > 0 ? Self.position(value / scale) : 0 }
+    private var peakFraction: Double { Self.position(peak / scale) }
 
-    private var peakFraction: Double {
-        min(1, max(0, peak / scale))
+    /// Value → position on the arc. A power curve lays the scale out like a
+    /// reference speed-test dial: 0 at the start, small rates near the left,
+    /// the top of the range near the right end — readable at 25 Mbps and at 2.5 Gbps.
+    static func position(_ ratio: Double) -> Double {
+        pow(min(1, max(0, ratio)), 0.33)
     }
 
     var body: some View {
@@ -880,22 +878,22 @@ struct TachoGauge: View {
     }
 
     private var readout: some View {
-        VStack(spacing: 3) {
+        VStack(spacing: 2) {
             Text(label.uppercased())
                 .scalableFont(8.5, .semibold, design: .monospaced)
                 .kerning(0.8)
                 .foregroundStyle(Palette.textTertiary)
             Text(displayValue)
-                .scalableFont(38, .bold, design: .rounded)
+                .scalableFont(40, .bold, design: .rounded)
                 .foregroundStyle(Palette.text)
                 .monospacedDigit()
             Text("Mbps")
                 .scalableFont(9, .medium, design: .monospaced)
                 .foregroundStyle(Palette.textTertiary)
         }
-        // The pivot sits at 55 % of the height and the needle sweeps the 270° arc,
-        // so the readout belongs in the open wedge below it — not on the pivot.
-        .offset(y: 86)
+        // The pivot sits at 55 % of the height; the readout belongs in the open
+        // wedge below it, not on the pivot.
+        .offset(y: 88)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(label) \(displayValue) Mbps")
     }
@@ -903,17 +901,19 @@ struct TachoGauge: View {
     private let startAngle: Double = 135
     private let sweep: Double = 270
 
+    var accent: Color { upload ? Palette.violet : Palette.cyan }
+    var accentEnd: Color { upload ? Palette.indigo : Palette.mint }
+
     private func draw(context: GraphicsContext, size: CGSize) {
         let side: CGFloat = min(size.width, size.height * 1.22)
         let centre = CGPoint(x: size.width / 2, y: size.height * 0.55)
         let radius: CGFloat = side * 0.40
-        let thickness: CGFloat = side * 0.052
+        let thickness: CGFloat = side * 0.078
 
         drawTrack(context: context, centre: centre, radius: radius, thickness: thickness)
         drawFill(context: context, centre: centre, radius: radius, thickness: thickness)
         drawTicks(context: context, centre: centre, radius: radius, thickness: thickness)
         drawPeak(context: context, centre: centre, radius: radius, thickness: thickness)
-        drawProgress(context: context, centre: centre, radius: radius, thickness: thickness)
         drawNeedle(context: context, centre: centre, radius: radius)
     }
 
@@ -922,7 +922,7 @@ struct TachoGauge: View {
         track.addArc(center: centre, radius: radius,
                      startAngle: .degrees(startAngle),
                      endAngle: .degrees(startAngle + sweep), clockwise: false)
-        context.stroke(track, with: .color(Palette.wash(0.075)),
+        context.stroke(track, with: .color(Palette.wash(0.07)),
                        style: StrokeStyle(lineWidth: thickness, lineCap: .round))
     }
 
@@ -935,64 +935,86 @@ struct TachoGauge: View {
                       endAngle: .degrees(endAngle), clockwise: false)
         let start = point(centre: centre, radius: radius, degrees: startAngle)
         let end = point(centre: centre, radius: radius, degrees: endAngle)
-        let shading = Gradient(colors: phase == .upload ? [Palette.violet, Palette.indigo] : [Palette.cyan, Palette.mint])
+        let shading = Gradient(colors: [accent, accentEnd])
+
+        // Soft glow under the value arc, like a lit gauge band.
+        var glow = context
+        glow.addFilter(.blur(radius: 10))
+        glow.stroke(filled, with: .color(accent.opacity(0.45)),
+                    style: StrokeStyle(lineWidth: thickness, lineCap: .round))
         context.stroke(filled, with: .linearGradient(shading, startPoint: start, endPoint: end),
                        style: StrokeStyle(lineWidth: thickness, lineCap: .round))
     }
 
-    private func drawTicks(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
-        for index in 0...10 {
-            let degrees = startAngle + sweep * Double(index) / 10
-            let major = index % 2 == 0
-            let outer = radius - thickness * 1.15
-            let inner = outer - thickness * (major ? 0.95 : 0.55)
-            var tick = Path()
-            tick.move(to: point(centre: centre, radius: outer, degrees: degrees))
-            tick.addLine(to: point(centre: centre, radius: inner, degrees: degrees))
-            context.stroke(tick, with: .color(Palette.wash(major ? 0.42 : 0.18)),
-                           style: StrokeStyle(lineWidth: major ? 1.7 : 1, lineCap: .round))
+    /// Reference tick set: dense where people measure, coarse at the top.
+    private var tickValues: [Double] {
+        let preset: [Double] = [0, 5, 10, 25, 50, 100, 250, 500, 750,
+                                1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000]
+        // Everything reasonably below the top, then the top itself: keeps the last
+        // two labels apart instead of crowding them at the end of the arc.
+        var ticks = preset.filter { $0 <= scale * 0.78 }
+        ticks.append(scale)
+        return ticks
+    }
 
-            if index % 5 == 0 {
-                let text = Text(scaleLabel(scale * Double(index) / 10))
-                    .font(.mono(9, .semibold))
-                    .foregroundColor(Palette.wash(0.5))
-                let labelPoint = point(centre: centre, radius: radius + thickness * 1.05, degrees: degrees)
-                context.draw(text, at: labelPoint, anchor: .center)
-            }
+    private func drawTicks(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
+        let labelRadius = radius - thickness * 0.5 - 15
+        for tick in tickValues {
+            let degrees = startAngle + sweep * Self.position(tick / scale)
+            // Small inner tick mark
+            var mark = Path()
+            mark.move(to: point(centre: centre, radius: radius - thickness * 0.5, degrees: degrees))
+            mark.addLine(to: point(centre: centre, radius: radius - thickness * 0.5 - 4, degrees: degrees))
+            context.stroke(mark, with: .color(Palette.wash(0.35)),
+                           style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
+
+            let text = Text(scaleLabel(tick))
+                .font(.mono(10, .semibold))
+                .foregroundColor(Palette.wash(0.82))
+            context.draw(text, at: point(centre: centre, radius: labelRadius, degrees: degrees), anchor: .center)
         }
     }
 
     private func drawPeak(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
         guard peakFraction > 0.01 else { return }
         let degrees = startAngle + sweep * peakFraction
-        var marker = Path()
-        marker.move(to: point(centre: centre, radius: radius + thickness * 0.55, degrees: degrees))
-        marker.addLine(to: point(centre: centre, radius: radius + thickness * 1.45, degrees: degrees))
-        context.stroke(marker, with: .color(Palette.amber), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-    }
-
-    private func drawProgress(context: GraphicsContext, centre: CGPoint, radius: CGFloat, thickness: CGFloat) {
-        guard progress > 0.001, phase == .download || phase == .upload else { return }
-        let ringRadius = radius + thickness * 1.95
-        var ring = Path()
-        ring.addArc(center: centre, radius: ringRadius,
-                    startAngle: .degrees(startAngle),
-                    endAngle: .degrees(startAngle + sweep * min(1, max(0, progress))), clockwise: false)
-        context.stroke(ring, with: .color(Palette.textTertiary.opacity(0.65)),
-                       style: StrokeStyle(lineWidth: 2, lineCap: .round))
+        let dotRadius = thickness * 0.5 + 8
+        let dot = CGRect(x: centre.x + dotRadius * cos(degrees * .pi / 180) - 2.5,
+                         y: centre.y + dotRadius * sin(degrees * .pi / 180) - 2.5,
+                         width: 5, height: 5)
+        context.fill(Path(ellipseIn: dot), with: .color(Palette.amber))
     }
 
     private func drawNeedle(context: GraphicsContext, centre: CGPoint, radius: CGFloat) {
         let degrees = startAngle + sweep * fraction
-        var needle = Path()
-        needle.move(to: point(centre: centre, radius: -radius * 0.10, degrees: degrees))
-        needle.addLine(to: point(centre: centre, radius: radius * 0.93, degrees: degrees))
-        context.stroke(needle, with: .color(Palette.wash(0.92)),
-                       style: StrokeStyle(lineWidth: 2.4, lineCap: .round))
-        let hub = CGRect(x: centre.x - 5.5, y: centre.y - 5.5, width: 11, height: 11)
-        context.fill(Path(ellipseIn: hub), with: .color(Palette.wash(0.92)))
-        let pin = CGRect(x: centre.x - 2.5, y: centre.y - 2.5, width: 5, height: 5)
-        context.fill(Path(ellipseIn: pin), with: .color(Palette.ink))
+        let radians = degrees * .pi / 180
+        let nx = CGFloat(-sin(radians))
+        let ny = CGFloat(cos(radians))
+
+        // Tapered wedge: widest near the pivot, thin at the tip, short tail behind.
+        let tip = point(centre: centre, radius: radius * 0.80, degrees: degrees)
+        let pivot = point(centre: centre, radius: 0, degrees: degrees)
+        let tail = point(centre: centre, radius: -radius * 0.14, degrees: degrees)
+        let tipHalf: CGFloat = 0.9
+        let shoulderHalf: CGFloat = 5.6
+        let tailHalf: CGFloat = 4.2
+
+        var wedge = Path()
+        wedge.move(to: CGPoint(x: tip.x + nx * tipHalf, y: tip.y + ny * tipHalf))
+        wedge.addLine(to: CGPoint(x: pivot.x + nx * shoulderHalf, y: pivot.y + ny * shoulderHalf))
+        wedge.addLine(to: CGPoint(x: tail.x + nx * tailHalf, y: tail.y + ny * tailHalf))
+        wedge.addLine(to: CGPoint(x: tail.x - nx * tailHalf, y: tail.y - ny * tailHalf))
+        wedge.addLine(to: CGPoint(x: pivot.x - nx * shoulderHalf, y: pivot.y - ny * shoulderHalf))
+        wedge.addLine(to: CGPoint(x: tip.x - nx * tipHalf, y: tip.y - ny * tipHalf))
+        wedge.closeSubpath()
+
+        var shadowed = context
+        shadowed.addFilter(.shadow(color: .black.opacity(0.5), radius: 6, x: 0, y: 3))
+        let needleShading = Gradient(colors: [Palette.wash(0.55), Palette.wash(0.98)])
+        shadowed.fill(wedge, with: .linearGradient(needleShading, startPoint: pivot, endPoint: tip))
+
+        let hub = CGRect(x: centre.x - 4.5, y: centre.y - 4.5, width: 9, height: 9)
+        context.fill(Path(ellipseIn: hub), with: .color(Palette.wash(0.9)))
     }
 
     private func point(centre: CGPoint, radius: CGFloat, degrees: Double) -> CGPoint {
@@ -1005,7 +1027,12 @@ struct TachoGauge: View {
     }
 
     private func scaleLabel(_ number: Double) -> String {
-        number >= 1000 ? String(format: "%.0fk", number / 1000) : String(format: "%.0f", number)
+        guard number >= 1000 else { return String(format: "%.0f", number) }
+        let thousands = number / 1000
+        if thousands == thousands.rounded() {
+            return String(format: "%.0fk", thousands)
+        }
+        return String(format: "%.1fk", thousands)
     }
 }
 
