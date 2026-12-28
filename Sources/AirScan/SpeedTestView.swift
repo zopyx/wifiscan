@@ -76,15 +76,11 @@ struct SpeedTestView: View {
             needleValue)
     }
 
+    /// The dial's ceiling comes from Preferences, fixed before a test starts —
+    /// never from the running peak, so the scale cannot jump mid-run and the
+    /// needle reads the same in every test.
     private var gaugeScale: Double {
-        // Dense steps and a small headroom keep the scale from doubling the moment
-        // the peak crosses a bracket, which made the needle jump mid-run.
-        let needed = max(peakValue, 10) * 1.08
-        for candidate in [25.0, 40, 50, 75, 100, 150, 200, 300, 400, 500,
-                          750, 1000, 1500, 2000, 3000, 4000, 5000, 7500, 10000] where candidate >= needed {
-            return candidate
-        }
-        return 10000
+        AppSettings.shared.speedGaugeScale.mbps
     }
 
     private var gaugeLabel: String {

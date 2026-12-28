@@ -19,6 +19,29 @@ public enum AppAppearance: String, CaseIterable, Identifiable, Sendable {
 
 /// How signal strength is shown: raw dBm (engineer default) or a 0…100 %
 /// quality value on the same curve the coloured bars use.
+/// Ceiling of the speed-test dial. Chosen before a run starts, not derived from
+/// the peak while running: the needle's position then means the same thing in
+/// every test. 1 Gbps is the default — it spans home fibre and most Wi-Fi links
+/// on the power-curve scale without wasting the arc's low end.
+public enum SpeedGaugeScale: Int, CaseIterable, Identifiable, Sendable {
+    case hundred = 100
+    case twoFifty = 250
+    case fiveHundred = 500
+    case gigabit = 1000
+    case twoGigabit = 2000
+    case fiveGigabit = 5000
+    case tenGigabit = 10000
+
+    public var id: Int { rawValue }
+    public var mbps: Double { Double(rawValue) }
+
+    public var title: String {
+        rawValue >= 1000 ? "\(rawValue / 1000) Gbps" : "\(rawValue) Mbps"
+    }
+
+    public static let `default`: SpeedGaugeScale = .gigabit
+}
+
 public enum SignalDisplay: String, CaseIterable, Identifiable, Sendable {
     case dBm
     case percent

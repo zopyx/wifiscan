@@ -55,6 +55,13 @@ final class AppSettings {
         }
     }
 
+    var speedGaugeScale: SpeedGaugeScale {
+        didSet {
+            guard speedGaugeScale != oldValue else { return }
+            save()
+        }
+    }
+
     var textScale: CGFloat { CGFloat(textSize.scale) }
 
     /// ⌘+ / ⌘− walk through the text sizes without opening Preferences.
@@ -71,6 +78,7 @@ final class AppSettings {
     private static let menuBarKey = "AirScan.showMenuBar"
     private static let alertsKey = "AirScan.alertsEnabled"
     private static let signalDisplayKey = "AirScan.signalDisplay"
+    private static let speedGaugeScaleKey = "AirScan.speedGaugeScale"
 
     init() {
         let defaults = UserDefaults.standard
@@ -84,6 +92,12 @@ final class AppSettings {
         alertsEnabled = defaults.bool(forKey: Self.alertsKey)
         signalDisplay = defaults.string(forKey: Self.signalDisplayKey)
             .flatMap(SignalDisplay.init(rawValue:)) ?? .dBm
+        if let stored = defaults.object(forKey: Self.speedGaugeScaleKey) as? Int,
+           let scale = SpeedGaugeScale(rawValue: stored) {
+            speedGaugeScale = scale
+        } else {
+            speedGaugeScale = .default
+        }
         MenuBarMonitor.shared.setEnabled(showMenuBar)
     }
 
@@ -95,6 +109,7 @@ final class AppSettings {
         defaults.set(showMenuBar, forKey: Self.menuBarKey)
         defaults.set(alertsEnabled, forKey: Self.alertsKey)
         defaults.set(signalDisplay.rawValue, forKey: Self.signalDisplayKey)
+        defaults.set(speedGaugeScale.rawValue, forKey: Self.speedGaugeScaleKey)
     }
 
     /// One AppKit switch covers every window, the menu bar and the Settings panel —
@@ -217,6 +232,24 @@ struct PreferencesView: View {
                     }
                 }
 
+                section(t("Speed test dial")) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Picker("", selection: $settings.speedGaugeScale) {
+                            ForEach(SpeedGaugeScale.allCases) { choice in
+                                Text(choice.title).tag(choice)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .frame(width: 150, alignment: .leading)
+                        .accessibilityLabel(t("Speed test dial"))
+                        Text(t("Top of the speed-test scale, fixed before a test starts so the needle means the same in every run."))
+                            .scalableFont(10.5, .medium)
+                            .foregroundStyle(Palette.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
                 section(t("Menu bar")) {
                     VStack(alignment: .leading, spacing: 9) {
                         HStack(spacing: 8) {
@@ -238,6 +271,7 @@ struct PreferencesView: View {
                         Text(t("Notify when your access point changes channel or a strong neighbour lands on your channel."))
                             .scalableFont(10.5, .medium)
                             .foregroundStyle(Palette.textTertiary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
@@ -245,7 +279,7 @@ struct PreferencesView: View {
             }
             .padding(22)
         }
-        .frame(width: 520, height: 660)
+        .frame(width: 520, height: 820)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {

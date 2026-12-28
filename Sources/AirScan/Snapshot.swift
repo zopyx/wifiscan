@@ -219,7 +219,7 @@ enum Snapshot {
 
         // 14 — Preferences window (appearance + text size)
         render(PreferencesView(settings: AppSettings.shared), name: "14-preferences.png",
-               size: CGSize(width: 520, height: 660), to: dir)
+               size: CGSize(width: 520, height: 820), to: dir)
 
         // 15 — the same networks page in light appearance
         let light = demoModel()
