@@ -188,6 +188,9 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("?", modifiers: .command)
 
+            Button(t("Keyboard Shortcuts")) { model.showShortcuts = true }
+                .keyboardShortcut("/", modifiers: .command)
+
             Divider()
 
             ForEach(HelpContent.topics) { topic in

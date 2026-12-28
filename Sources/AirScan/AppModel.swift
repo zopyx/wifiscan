@@ -215,6 +215,11 @@ final class AppModel {
     private var channelWatch = ChannelWatch()
     var autoRefresh: AutoRefresh = .off
     var section: AppSection = .networks
+    /// Help → Keyboard Shortcuts sheet.
+    var showShortcuts = false
+    /// What's-new sheet: shown once per app version (see `bootstrap()`).
+    var showWhatsNew = false
+    static let lastSeenVersionKey = "AirScan.lastSeenVersion"
     /// Speed-test state survives page changes: last result, chosen options
     /// (including the selected server) and whether a run was cut short by leaving.
     var speedResult: SpeedTestResult?
@@ -333,7 +338,28 @@ final class AppModel {
 
     // MARK: Lifecycle
 
+    /// Short version string, or "dev" when the bundle carries none.
+    static var currentVersionString: String {
+        let version = AppInfo.version.trimmingCharacters(in: .whitespacesAndNewlines)
+        return version.isEmpty ? "dev" : version
+    }
+
+    /// Show the What's-new sheet when the stored version differs from the running
+    /// one — including the first launch, which counts as a new version.
+    private func refreshWhatsNewState() {
+        let stored = UserDefaults.standard.string(forKey: Self.lastSeenVersionKey)
+        if stored != Self.currentVersionString {
+            showWhatsNew = true
+        }
+    }
+
+    func dismissWhatsNew() {
+        UserDefaults.standard.set(Self.currentVersionString, forKey: Self.lastSeenVersionKey)
+        showWhatsNew = false
+    }
+
     func bootstrap() async {
+        refreshWhatsNewState()
         loadPreferences()
         history = SignalHistory.load()
         speedHistory = SpeedTestHistory.load()
