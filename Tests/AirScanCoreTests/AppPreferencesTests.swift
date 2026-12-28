@@ -50,7 +50,8 @@ final class VendorRegistryTests: XCTestCase {
         XCTAssertEqual(SpeedGaugeScale.default, .gigabit)
         XCTAssertEqual(SpeedGaugeScale.default.mbps, 1000)
         XCTAssertEqual(SpeedGaugeScale.allCases.map(\.title),
-                       ["100 Mbps", "250 Mbps", "500 Mbps", "1 Gbps", "2 Gbps", "5 Gbps", "10 Gbps"])
+                       ["10 Mbps", "20 Mbps", "50 Mbps", "100 Mbps", "250 Mbps", "500 Mbps",
+                        "1 Gbps", "2 Gbps", "5 Gbps", "10 Gbps"])
     }
 
     func testCuratedNamesWinOverTheRawRegistry() {

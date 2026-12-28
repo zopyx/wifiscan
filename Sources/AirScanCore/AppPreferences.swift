@@ -24,6 +24,9 @@ public enum AppAppearance: String, CaseIterable, Identifiable, Sendable {
 /// every test. 1 Gbps is the default — it spans home fibre and most Wi-Fi links
 /// on the power-curve scale without wasting the arc's low end.
 public enum SpeedGaugeScale: Int, CaseIterable, Identifiable, Sendable {
+    case ten = 10
+    case twenty = 20
+    case fifty = 50
     case hundred = 100
     case twoFifty = 250
     case fiveHundred = 500
