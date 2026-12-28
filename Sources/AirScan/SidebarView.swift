@@ -17,6 +17,10 @@ struct SidebarView: View {
             nav
                 .padding(.horizontal, 10)
 
+            scanButton
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+
             Divider()
                 .overlay(Palette.hairlineSoft)
                 .padding(.horizontal, 16)
@@ -30,10 +34,6 @@ struct SidebarView: View {
             connectedCard
                 .padding(.horizontal, 12)
                 .padding(.bottom, 10)
-
-            scanButton
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
 
             statusFooter
                 .padding(.horizontal, 16)
@@ -206,27 +206,45 @@ struct SidebarView: View {
 
     // MARK: Scan
 
+    /// Primary action of the whole app: sits right under the navigation, full
+    /// width, gradient fill and glow so it reads as the one button to press.
     private var scanButton: some View {
         Button {
             Task { await model.scan() }
         } label: {
             HStack(spacing: 7) {
                 if model.isScanning {
-                    SpinnerView(size: 12, color: Color(red: 0.03, green: 0.06, blue: 0.10))
+                    SpinnerView(size: 12, color: Palette.ink)
                 } else {
                     Image(systemName: "arrow.triangle.2.circlepath")
                         .scalableFont(13, .bold)
                 }
                 Text(t(model.isScanning ? t("Scanning…") : t("Scan now")))
+                    .scalableFont(13.5, .bold, design: .rounded)
                 Spacer(minLength: 0)
                 Text("⌘R")
-                    .scalableFont(11.5, .semibold)
-                    .opacity(0.55)
+                    .scalableFont(11, .semibold)
+                    .opacity(0.6)
             }
+            .foregroundStyle(Palette.ink)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(LinearGradient(colors: [Palette.cyan, Palette.mint],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+            )
+            .shadow(color: Palette.cyan.opacity(model.isScanning ? 0.15 : 0.35), radius: 10, x: 0, y: 4)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(AccentButtonStyle(compact: true))
+        .buttonStyle(.plain)
         .disabled(model.isScanning)
+        .opacity(model.isScanning ? 0.78 : 1)
     }
 
     private var statusFooter: some View {

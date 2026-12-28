@@ -169,127 +169,151 @@ struct PreferencesView: View {
         ZStack {
             AppBackground()
 
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Image(systemName: "slider.horizontal.3")
+                        .scalableFont(13, .bold)
+                        .foregroundStyle(Palette.cyan)
                     Text(t("Preferences"))
-                        .scalableFont(20, .bold, design: .rounded)
+                        .scalableFont(19, .bold, design: .rounded)
                         .foregroundStyle(Palette.text)
                     Spacer()
                 }
 
-                section(t("Appearance")) {
-                    HStack(spacing: 8) {
-                        ForEach(AppAppearance.allCases) { choice in
-                            choiceChip(t(choice.title), selected: settings.appearance == choice, icon: icon(for: choice)) {
-                                settings.appearance = choice
-                            }
-                        }
-                    }
-                }
-
-                section(t("Text size")) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        HStack(spacing: 8) {
-                            ForEach(TextSizeSetting.allCases) { choice in
-                                choiceChip(t(choice.title), selected: settings.textSize == choice, icon: nil) {
-                                    settings.textSize = choice
+                HStack(alignment: .top, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        card(t("Appearance"), icon: "paintbrush") {
+                            HStack(spacing: 8) {
+                                ForEach(AppAppearance.allCases) { choice in
+                                    choiceChip(t(choice.title), selected: settings.appearance == choice, icon: icon(for: choice)) {
+                                        settings.appearance = choice
+                                    }
                                 }
                             }
                         }
-                        Text("Channel 36 · 80 MHz · −48 dBm · WPA3")
-                            .font(.system(size: 12 * CGFloat(settings.textSize.scale), weight: .medium))
-                            .foregroundStyle(Palette.textSecondary)
-                            .padding(.top, 2)
-                        Text("Preview — the list, channel diagram and speed test all follow this size.")
-                            .scalableFont(10.5, .medium)
-                            .foregroundStyle(Palette.textTertiary)
+
+                        card(t("Text size"), icon: "textformat.size") {
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 8) {
+                                    ForEach(TextSizeSetting.allCases) { choice in
+                                        choiceChip(t(choice.title), selected: settings.textSize == choice, icon: nil) {
+                                            settings.textSize = choice
+                                        }
+                                    }
+                                }
+                                Text("Channel 36 · 80 MHz · −48 dBm · WPA3")
+                                    .font(.system(size: 11.5 * CGFloat(settings.textSize.scale), weight: .medium))
+                                    .foregroundStyle(Palette.textSecondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.8)
+                            }
+                        }
+
+                        card(t("Signal display"), icon: "cellularbars") {
+                            HStack(spacing: 8) {
+                                ForEach(SignalDisplay.allCases) { choice in
+                                    choiceChip(choice.title, selected: settings.signalDisplay == choice, icon: nil) {
+                                        settings.signalDisplay = choice
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        card(t("Speed test dial"), icon: "gauge.with.needle") {
+                            VStack(alignment: .leading, spacing: 7) {
+                                Picker("", selection: $settings.speedGaugeScale) {
+                                    ForEach(SpeedGaugeScale.allCases) { choice in
+                                        Text(choice.title).tag(choice)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                .labelsHidden()
+                                .frame(width: 130, alignment: .leading)
+                                .accessibilityLabel(t("Speed test dial"))
+                                Text(t("Fixed before a test starts so the needle means the same in every run."))
+                                    .scalableFont(10, .medium)
+                                    .foregroundStyle(Palette.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+
+                        card(t("Menu bar"), icon: "menubar.rectangle") {
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(spacing: 8) {
+                                    choiceChip(t("On"), selected: settings.showMenuBar, icon: nil) { settings.showMenuBar = true }
+                                    choiceChip(t("Off"), selected: !settings.showMenuBar, icon: nil) { settings.showMenuBar = false }
+                                }
+                                Text(t("Live signal of the connected access point in the menu bar."))
+                                    .scalableFont(10, .medium)
+                                    .foregroundStyle(Palette.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+
+                        card(t("Alerts"), icon: "bell.badge") {
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(spacing: 8) {
+                                    choiceChip(t("On"), selected: settings.alertsEnabled, icon: nil) { settings.alertsEnabled = true }
+                                    choiceChip(t("Off"), selected: !settings.alertsEnabled, icon: nil) { settings.alertsEnabled = false }
+                                }
+                                Text(t("Notify on channel changes and strong neighbours on your channel."))
+                                    .scalableFont(10, .medium)
+                                    .foregroundStyle(Palette.textTertiary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
                     }
                 }
 
-                section(t("Language")) {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 4),
+                card(t("Language"), icon: "globe") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 7),
                               alignment: .leading, spacing: 6) {
                         ForEach(AppLanguage.allCases) { choice in
-                            choiceChip(choice.title, selected: settings.language == choice, icon: nil) {
+                            choiceChip(choice.title, selected: settings.language == choice, icon: nil, dense: true) {
                                 settings.language = choice
                             }
                         }
                     }
                 }
 
-                section(t("Signal display")) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        HStack(spacing: 8) {
-                            ForEach(SignalDisplay.allCases) { choice in
-                                choiceChip(choice.title, selected: settings.signalDisplay == choice, icon: nil) {
-                                    settings.signalDisplay = choice
-                                }
-                            }
-                        }
-                        Text(t("Show signal strength in dBm or as a percentage."))
-                            .scalableFont(10.5, .medium)
-                            .foregroundStyle(Palette.textTertiary)
-                    }
-                }
-
-                section(t("Speed test dial")) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        Picker("", selection: $settings.speedGaugeScale) {
-                            ForEach(SpeedGaugeScale.allCases) { choice in
-                                Text(choice.title).tag(choice)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .frame(width: 150, alignment: .leading)
-                        .accessibilityLabel(t("Speed test dial"))
-                        Text(t("Top of the speed-test scale, fixed before a test starts so the needle means the same in every run."))
-                            .scalableFont(10.5, .medium)
-                            .foregroundStyle(Palette.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
-                section(t("Menu bar")) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        HStack(spacing: 8) {
-                            choiceChip(t("On"), selected: settings.showMenuBar, icon: nil) { settings.showMenuBar = true }
-                            choiceChip(t("Off"), selected: !settings.showMenuBar, icon: nil) { settings.showMenuBar = false }
-                        }
-                        Text(t("Live signal, channel and band of the connected access point in the menu bar."))
-                            .scalableFont(10.5, .medium)
-                            .foregroundStyle(Palette.textTertiary)
-                    }
-                }
-
-                section(t("Alerts")) {
-                    VStack(alignment: .leading, spacing: 9) {
-                        HStack(spacing: 8) {
-                            choiceChip(t("On"), selected: settings.alertsEnabled, icon: nil) { settings.alertsEnabled = true }
-                            choiceChip(t("Off"), selected: !settings.alertsEnabled, icon: nil) { settings.alertsEnabled = false }
-                        }
-                        Text(t("Notify when your access point changes channel or a strong neighbour lands on your channel."))
-                            .scalableFont(10.5, .medium)
-                            .foregroundStyle(Palette.textTertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-
                 Spacer(minLength: 0)
             }
-            .padding(22)
+            .padding(16)
         }
-        .frame(width: 520, height: 820)
+        .frame(width: 680, height: 472)
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Text(title.uppercased())
-                .scalableFont(9.5, .semibold)
-                .kerning(0.7)
-                .foregroundStyle(Palette.textTertiary)
+    /// Compact glassy section card: gradient wash, hairline highlight and a
+    /// soft shadow lift it off the background.
+    private func card<Content: View>(_ title: String, icon: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .scalableFont(9.5, .bold)
+                    .foregroundStyle(Palette.cyan)
+                Text(title.uppercased())
+                    .scalableFont(9, .bold)
+                    .kerning(0.7)
+                    .foregroundStyle(Palette.textTertiary)
+            }
             content()
         }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(LinearGradient(colors: [Palette.wash(0.075), Palette.wash(0.035)],
+                                     startPoint: .top, endPoint: .bottom))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(LinearGradient(colors: [Palette.wash(0.18), Palette.wash(0.04)],
+                                             startPoint: .topLeading, endPoint: .bottomTrailing),
+                              lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.18), radius: 6, x: 0, y: 3)
     }
 
     private func icon(for choice: AppAppearance) -> String {
@@ -300,29 +324,38 @@ struct PreferencesView: View {
         }
     }
 
-    private func choiceChip(_ title: String, selected: Bool, icon: String?, action: @escaping () -> Void) -> some View {
+    private func choiceChip(_ title: String, selected: Bool, icon: String?, dense: Bool = false,
+                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 if let icon {
                     Image(systemName: icon)
-                        .scalableFont(10, .semibold)
+                        .scalableFont(dense ? 9 : 10, .semibold)
                 }
                 Text(title)
-                    .scalableFont(11.5, .semibold)
+                    .scalableFont(dense ? 10 : 11, .semibold)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
             .foregroundStyle(selected ? Palette.ink : Palette.textSecondary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.horizontal, dense ? 7 : 9)
+            .padding(.vertical, dense ? 4.5 : 5.5)
+            .frame(maxWidth: dense ? .infinity : nil)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Palette.cyan : Palette.wash(0.06))
+                    .fill(selected
+                          ? AnyShapeStyle(LinearGradient(colors: [Palette.cyan, Palette.mint],
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                          : AnyShapeStyle(Palette.wash(0.06)))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(selected ? Palette.wash(0.25) : Palette.hairline, lineWidth: 1)
+                    .strokeBorder(selected ? Color.white.opacity(0.25) : Palette.hairline, lineWidth: 1)
             )
+            .shadow(color: Palette.cyan.opacity(selected ? 0.4 : 0), radius: 6, x: 0, y: 2)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.16), value: selected)
     }
 }
