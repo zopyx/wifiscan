@@ -137,7 +137,7 @@ public enum HelpContent {
 
     static let speedTest = HelpTopic(
         id: "speed-test",
-        title: "Speed test",
+        title: "Speedtest",
         symbol: "bolt.horizontal",
         summary: "Measure download, upload, latency and bufferbloat against a public server.",
         sections: [

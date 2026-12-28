@@ -17,7 +17,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         switch self {
         case .networks: return "Networks"
         case .channels: return "Channels"
-        case .speedTest: return "Speed test"
+        case .speedTest: return "Speedtest"
         case .after: return "Before & After"
         }
     }

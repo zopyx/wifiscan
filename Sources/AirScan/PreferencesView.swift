@@ -218,10 +218,22 @@ struct PreferencesView: View {
                                 }
                             }
                         }
+
+                        card(t("Language"), icon: "globe") {
+                            Picker("", selection: $settings.language) {
+                                ForEach(AppLanguage.allCases) { choice in
+                                    Text(choice.title).tag(choice)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .labelsHidden()
+                            .frame(width: 150, alignment: .leading)
+                            .accessibilityLabel(t("Language"))
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        card(t("Speed test dial"), icon: "gauge.with.needle") {
+                        card(t("Speedtest dial"), icon: "gauge.with.needle") {
                             VStack(alignment: .leading, spacing: 7) {
                                 Picker("", selection: $settings.speedGaugeScale) {
                                     ForEach(SpeedGaugeScale.allCases) { choice in
@@ -231,7 +243,7 @@ struct PreferencesView: View {
                                 .pickerStyle(.menu)
                                 .labelsHidden()
                                 .frame(width: 130, alignment: .leading)
-                                .accessibilityLabel(t("Speed test dial"))
+                                .accessibilityLabel(t("Speedtest dial"))
                                 Text(t("Fixed before a test starts so the needle means the same in every run."))
                                     .scalableFont(10, .medium)
                                     .foregroundStyle(Palette.textTertiary)
@@ -267,22 +279,11 @@ struct PreferencesView: View {
                     }
                 }
 
-                card(t("Language"), icon: "globe") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 7),
-                              alignment: .leading, spacing: 6) {
-                        ForEach(AppLanguage.allCases) { choice in
-                            choiceChip(choice.title, selected: settings.language == choice, icon: nil, dense: true) {
-                                settings.language = choice
-                            }
-                        }
-                    }
-                }
-
                 Spacer(minLength: 0)
             }
             .padding(16)
         }
-        .frame(width: 680, height: 472)
+        .frame(width: 680, height: 400)
     }
 
     /// Compact glassy section card: gradient wash, hairline highlight and a

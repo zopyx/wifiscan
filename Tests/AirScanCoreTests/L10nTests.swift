@@ -27,7 +27,7 @@ final class L10nTests: XCTestCase {
         XCTAssertGreaterThan(strings.count, 80)
 
         // Words that are correct as they are in that language (CSV, French "Options").
-        let sameInBoth = ["CSV", "Options"]
+        let sameInBoth = ["CSV", "Options", "Speedtest"]
         for language in [AppLanguage.german, AppLanguage.french] {
             let missing = strings.filter { !sameInBoth.contains($0) && L10n.text($0, language) == $0 }
             XCTAssertTrue(missing.isEmpty, "\(language.rawValue) is missing help strings: \(missing.prefix(5))")

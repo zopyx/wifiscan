@@ -2,7 +2,7 @@
 
 AirScan lists every Wi-Fi access point your Mac can hear, with the radio detail macOS itself never shows you: signal strength, noise, channel width, band, security and vendor. Everything is read locally and the app has no account. Its only network traffic is the speed test, which runs when you ask for it.
 
-Topics: [Getting started](#getting-started) · [Reading the network list](#reading-the-network-list) · [Filtering and searching](#filtering-and-searching) · [The channel view](#the-channel-view) · [Speed test](#speed-test) · [Inspector and signal history](#inspector-and-signal-history) · [Exporting](#exporting) · [Keyboard shortcuts](#keyboard-shortcuts) · [Permissions and privacy](#permissions-and-privacy) · [Troubleshooting](#troubleshooting)
+Topics: [Getting started](#getting-started) · [Reading the network list](#reading-the-network-list) · [Filtering and searching](#filtering-and-searching) · [The channel view](#the-channel-view) · [Speedtest](#speedtest) · [Inspector and signal history](#inspector-and-signal-history) · [Exporting](#exporting) · [Keyboard shortcuts](#keyboard-shortcuts) · [Permissions and privacy](#permissions-and-privacy) · [Troubleshooting](#troubleshooting)
 
 ## Getting started
 
@@ -92,7 +92,7 @@ The recommendation line names the channel with the least load in the band you ar
 
 Available channels follow the country the Mac reports. That is why a scan in Germany shows channel 37 at 160 MHz while a Mac set to another region may not offer it at all.
 
-## Speed test
+## Speedtest
 
 _Measure download, upload, latency and bufferbloat against a public server._
 

@@ -177,7 +177,7 @@ struct SpeedTestView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(t("Speed test"))
+                Text(t("Speedtest"))
                     .scalableFont(24, .bold, design: .rounded)
                     .foregroundStyle(Palette.text)
                 Text(shownServer?.display ?? "Not measured yet — \(Int(options.duration)) s per direction · \(options.parallelDownload) streams")
