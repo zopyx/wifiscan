@@ -120,6 +120,9 @@ struct SpeedTestView: View {
                     metrics
                 }
                 chart
+                if !running, let entries = model?.speedHistory.entries, !entries.isEmpty {
+                    recentResults(entries)
+                }
                 if showOptions { optionsPanel }
                 Spacer(minLength: 0)
                 if !showOptions { notes }
@@ -543,6 +546,74 @@ struct SpeedTestView: View {
         return "\(result.downloadBytes / 1_000_000) MB down · \(result.uploadBytes / 1_000_000) MB up · \(streams) · \(stability) · \(stamp)"
     }
 
+    // MARK: Recent results
+
+    private static let recentDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "dd.MM. HH:mm"
+        return formatter
+    }()
+
+    /// The last five finished tests, kept compact directly under the chart so the
+    /// page still fits without scrolling. Nothing at all without a model (preview
+    /// renders) or before the first test.
+    private func recentResults(_ entries: [SpeedTestResult]) -> some View {
+        let shown = Array(entries.prefix(5))
+        return GlassCard(padding: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Text(t("Recent results"))
+                        .scalableFont(10.5, .semibold)
+                        .foregroundStyle(Palette.textTertiary)
+                        .textCase(.uppercase)
+                        .kerning(0.5)
+                    Spacer(minLength: 6)
+                    Button(t("Export Speedtest History…")) {
+                        model?.exportSpeedHistory()
+                    }
+                    .buttonStyle(GhostButtonStyle(tint: Palette.mint, horizontal: 8, vertical: 2))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(shown.enumerated()), id: \.offset) { _, entry in
+                        recentRow(entry)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxHeight: 118, alignment: .top)
+        .clipped()
+    }
+
+    private func recentRow(_ entry: SpeedTestResult) -> some View {
+        HStack(spacing: 10) {
+            Text(Self.recentDateFormatter.string(from: entry.measuredAt))
+                .scalableFont(10, .medium, design: .monospaced)
+                .foregroundStyle(Palette.textTertiary)
+                .fixedSize(horizontal: true, vertical: false)
+            Text(entry.server.name.isEmpty ? "—" : entry.server.name)
+                .scalableFont(10.5, .semibold)
+                .foregroundStyle(Palette.textSecondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("↓ \(format(entry.downloadMbps)) Mbps")
+                .scalableFont(10, .semibold, design: .monospaced)
+                .foregroundStyle(Palette.cyan)
+                .monospacedDigit()
+            Text("↑ \(format(entry.uploadMbps)) Mbps")
+                .scalableFont(10, .semibold, design: .monospaced)
+                .foregroundStyle(Palette.violet)
+                .monospacedDigit()
+            Text("\(format(entry.latencyIdleMs)) ms")
+                .scalableFont(10, .medium, design: .monospaced)
+                .foregroundStyle(Palette.mint)
+                .monospacedDigit()
+                .frame(width: 58, alignment: .trailing)
+        }
+    }
+
     // MARK: Chart
 
     private var chart: some View {
@@ -799,6 +870,7 @@ struct SpeedTestView: View {
                         server = measured.server
                         model?.speedResult = measured
                         model?.speedOptions = plan
+                        model?.recordSpeedTest(measured)
                         current = SpeedTestUpdate(stage: .finished, elapsed: plan.duration,
                                                   duration: plan.duration, instantMbps: 0,
                                                   smoothedMbps: measured.downloadMbps,
