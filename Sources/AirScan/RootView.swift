@@ -31,6 +31,14 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .airScanShowAbout)) { _ in
             openAbout()
         }
+        .sheet(isPresented: Binding(get: { model.showShortcuts },
+                                    set: { model.showShortcuts = $0 })) {
+            ShortcutsView()
+        }
+        .sheet(isPresented: Binding(get: { model.showWhatsNew },
+                                    set: { model.showWhatsNew = $0 })) {
+            WhatsNewView(model: model)
+        }
     }
 
     /// Chrome widths follow the text size, so the window minimum must too.
