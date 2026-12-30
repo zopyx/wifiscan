@@ -19,24 +19,24 @@ RELEASED_STATES = ("READY_FOR_SALE", "READY_FOR_DISTRIBUTION", "REPLACED_WITH_NE
                    "WAITING_FOR_REVIEW", "PROCESSING_FOR_APP_STORE", "READY_FOR_REVIEW")
 
 WHATS_NEW = {
-    "en-GB": """Wifi AirScan 1.1.0
+    "en-GB": """Wifi AirScan 1.1.1
 
-• New Preferences window: appearance (System, Light or Dark) and interface text size (Standard, Large, Larger, Largest) — ⌘+ and ⌘− step the size without opening it.
-• The whole interface runs through one text scale, and the sidebar, the "At a glance" card and the speed-test cards start larger than before.
-• Light appearance: every surface, colour and accent has a light variant, so the app can follow the system or be pinned either way.
-• Interface and Help in English, Deutsch and Français — choose the language in Preferences; the Help is fully translated.
-• Speed-test options such as duration, parallel streams and direction are localised with the rest of the interface.
+• Speedtest rebuilt: sustained measurement (slow start does not drag the result down), a calmer needle, a new tachometer dial and a fixed scale ceiling in Preferences (10 Mbps to 10 Gbps, default 1 Gbps); a prominent progress bar while a test runs.
+• Speedtest history: the last results stay on this Mac, appear under the chart and export as CSV — numbers follow your locale (comma decimals included).
+• Before & After: save a baseline for your connection, move or change a setting, then compare signal, channel overlap, throughput and latency — with flags when access point, channel or server changed, and a redacted export.
+• Vendor lookup from the full IEEE registry behind every BSSID.
+• Compact card-style Preferences with dropdowns for language and dial scale; prominent Scan now at the top of the sidebar; the channel page compares with your own channel and marks it in the chart.
+• Networks: group access points by name (mesh, multiband), removable filter chips, keyboard navigation, VoiceOver rows, a last-seen note in the inspector, redacted CSV export.
+• Menu-bar item, alerts and redacted exports; keyboard shortcut overview (⌘/); "What's new" after updates; interface in 13 languages.""",
+    "de-DE": """Wifi AirScan 1.1.1
 
-The speed test is the only feature that contacts a server, and only when you start it. No account, no analytics, no tracking.""",
-    "de-DE": """Wifi AirScan 1.1.0
-
-• Neues Einstellungsfenster: Erscheinungsbild (System, Hell oder Dunkel) und Textgröße (Standard, Groß, Größer, Am größten) — ⌘+ und ⌘− ändern die Größe ohne Umweg.
-• Die gesamte Oberfläche läuft über eine Textskala; Seitenleiste, „Auf einen Blick“ und die Speedtest-Karten starten größer als zuvor.
-• Helle Darstellung: Flächen, Farben und Akzente haben eine helle Variante, die App kann dem System folgen oder festgelegt werden.
-• Oberfläche und Hilfe in Englisch, Deutsch und Französisch — die Sprache wählen Sie in den Einstellungen; die Hilfe ist vollständig übersetzt.
-• Auch die Speedtest-Optionen (Dauer, parallele Ströme, Richtung) sind mit dem Rest der Oberfläche übersetzt.
-
-Der Speedtest ist die einzige Funktion mit Serverkontakt, und nur wenn Sie ihn starten. Kein Konto, keine Analyse, kein Tracking.""",
+• Speedtest neu gebaut: nachhaltige Messung (langsamer Start drückt das Ergebnis nicht mehr), ruhigere Nadel, neues Tacho-Ziffernblatt und feste Skala in den Einstellungen (10 Mbit/s bis 10 Gbit/s, Standard 1 Gbit/s); prominenter Fortschrittsbalken während des Tests.
+• Speedtest-Verlauf: die letzten Ergebnisse bleiben auf diesem Mac, erscheinen unter dem Diagramm und lassen sich als CSV exportieren — Zahlen im Gebietsschema (inklusive Komma-Dezimalen).
+• Vorher & Nachher: Referenz der Verbindung speichern, bewegen oder eine Einstellung ändern, dann Signal, Kanalüberlappung, Durchsatz und Latenz vergleichen — mit Hinweisen bei Wechsel von Zugangspunkt, Kanal oder Server und anonymisiertem Export.
+• Hersteller-Lookup aus dem vollständigen IEEE-Register hinter jeder BSSID.
+• Kompakte Karten-Einstellungen mit Dropdowns für Sprache und Skalenende; prominenter „Neu scannen“-Button oben in der Seitenleiste; die Kanalseite vergleicht mit Ihrem Kanal und markiert ihn im Diagramm.
+• Netzwerke: Zugangspunkte nach Namen gruppieren (Mesh, Multiband), Filter-Chips einzeln entfernbar, Tastaturnavigation, VoiceOver-Zeilen, „zuletzt gesehen“ im Inspektor, redigierter CSV-Export.
+• Menüleisten-Eintrag, Alerts und redigierte Exporte; Tastaturkürzel-Übersicht (⌘/); „Was ist neu“ nach Updates; Oberfläche in 13 Sprachen.""",
 }
 
 

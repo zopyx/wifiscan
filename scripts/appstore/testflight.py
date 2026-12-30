@@ -12,14 +12,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import credentials, Client, error_text
 
 GROUP_NAME = "Internal Testers"
-WHAT_TO_TEST = """Wifi AirScan 1.1.0 (build 6) — please look at:
-
-• Speed test: separate Download (cyan) and Upload (violet) graphs, each scaled to its own peak; Start button directly under the stat cards; tachometer readout now below the needle.
-• Preferences (⌘,): Appearance System/Light/Dark, text size (⌘+ / ⌘− too), 13 languages, signal display dBm or %.
-• Menu-bar item: live RSSI/channel of the connected access point; dropdown with Rescan / Open / Quit.
-• Alerts (Preferences → Alerts, off by default): notification when your AP changes channel or a strong neighbour lands on your channel.
-• Languages: Japanese, Chinese, Spanish, Русский … check the main list and Help in one of them.
-• File → Export Signal History… writes the whole survey as CSV."""
+WHAT_TO_TEST = """Wifi AirScan 1.1.1 (build 7) — please look at:
+• Speedtest: sustained figures (slow start excluded), calmer needle, new tachometer dial with fixed scale from Preferences (⌘, → Speedtest dial, default 1 Gbps), progress bar under the header, recent results card with CSV export.
+• Before & After: save a baseline, change something (move the Mac / router setting), rescan and compare — flags on AP/channel/server change, redacted summary export.
+• Vendors: every BSSID resolves to a name from the full IEEE registry.
+• Networks: network-first columns, removable filter chips, Group by name, ⌘↑/⌘↓ navigation, inspector last-seen note, redacted CSV export.
+• Preferences: compact cards, language and dial dropdowns; sidebar Scan now at the top; channels page compares with your own channel.
+• Help → Keyboard Shortcuts (⌘/) and the What's new sheet on first start."""
 
 DESCRIPTION = """Wifi AirScan is a Wi-Fi survey and troubleshooting tool for macOS. It lists every access point your Mac can hear — signal, noise, SNR, band, channel width, security and vendor — shows which channels are busy and which are free, and includes an optional speed test (Cloudflare, M-Lab NDT7, LibreSpeed). Readings are computed locally: no account, no analytics, no tracking. The speed test contacts a server only when you start it. Grant Location access so macOS reveals network names; without it everything still works, just with blank SSIDs."""
 
